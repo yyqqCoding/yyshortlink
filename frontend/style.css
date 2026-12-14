@@ -352,3 +352,46 @@ select:focus,#scope-id:focus{outline:none;border-color:#7968ea;box-shadow:0 0 0 
   .site nav a{font-size:15px}
   .studio .account div{z-index:6}
 }
+
+.studio nav button{position:relative;isolation:isolate;transition:color .22s,transform .22s}
+.studio nav button[aria-pressed=true]{background:transparent}
+.studio nav [aria-pressed=true]:before{content:"";position:absolute;inset:0;background:#191931;border-radius:40px;z-index:-1}
+.studio nav button:hover svg,summary:hover .portrait{transform:rotate(-9deg) scale(1.12)}
+.studio nav svg,.portrait,.group,.actions button,.metric,.chart circle{transition:all .25s ease}
+.workspace h1,.toolbar:has(#range),.selection,.pager{animation:arrive .35s both}
+button#scope-id,#refresh,#matches button{display:flex;align-items:center;gap:10px}
+button#scope-id{max-width:min(390px,40vw);color:#4636be;background:#f2f0ff;border-color:#ddd8ff}
+button#scope-id span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button#scope-id:after{content:"";margin-left:auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);width:7px;height:7px;flex:none}
+#find-link{width:100%;font-size:16px;padding:14px}
+#matches{display:grid;gap:6px;max-height:45vh;overflow:auto;margin:16px 0}
+#matches button{text-align:left;border:0;overflow-wrap:anywhere;animation:enter .24s both}
+#matches [aria-pressed=true]{background:#eeedff;color:#4938d8}
+#refresh{justify-content:center}
+#refresh:hover svg{animation:spin .72s ease}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tap{pointer-events:none;position:fixed;z-index:100;width:36px;height:36px;border-radius:50%;background:#9387ff42;margin:-18px;animation:tap .48s ease-out both}
+@keyframes tap{from{transform:scale(.2)}to{transform:scale(1.7);opacity:0}}
+.loading:before{content:"";display:inline-block;vertical-align:middle;margin-right:10px;width:16px;height:16px;border:2px solid #dedafa;border-top-color:#5942ce;border-radius:50%;animation:spin .7s linear infinite}
+.metric strong{animation:enter .54s .1s both}
+.metric:hover{box-shadow:0 14px 30px #3d2f9224;translate:0 -3px}
+.chart circle{animation:enter .35s .45s both}
+.chart circle:hover{fill:#ff7745}
+.bar i{transform-origin:left;animation:stretch .74s cubic-bezier(.2,.8,.2,1) both}
+@keyframes stretch{from{transform:scaleX(0)}}
+tbody tr,.bar-row{animation:enter .34s backwards}
+:is(tr,.bar-row):nth-child(2){animation-delay:45ms}
+:is(tr,.bar-row):nth-child(3){animation-delay:90ms}
+:is(tr,.bar-row):nth-child(n+4){animation-delay:135ms}
+dialog[open]{animation:arrive .3s both}
+dialog[open]::backdrop{animation:veil .22s ease}
+@keyframes veil{from{opacity:0}}
+dialog label:focus-within{color:var(--accent)}
+#toast{transition:transform .35s cubic-bezier(.2,.85,.22,1),opacity .22s;opacity:0;pointer-events:none}
+#toast.show{opacity:1}
+@media(max-width:750px){
+.toolbar:has(button#scope-id){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.toolbar button#scope-id{max-width:100%;grid-column:1/-1}
+.toolbar:has(button#scope-id) #range{grid-row:1;grid-column:2}
+}
+@media(prefers-reduced-motion:reduce){.tap{display:none}.metric:hover{translate:none}}

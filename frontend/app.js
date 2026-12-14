@@ -5,13 +5,14 @@ const businessToday=()=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'
 const date=x=>x?new Date(x).toLocaleString('zh-CN',{hour12:false}):'永久';
 const statusNames={ACTIVE:'生效中',DISABLED:'已停用',EXPIRED:'已过期',DELETED:'已删除',PENDING:'排队中',RUNNING:'导出中',SUCCESS:'已完成',FAILED:'失败',REVOKED:'已撤销'};
 let toastTimer;function toast(message){const el=document.querySelector('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3500);}
-async function api(path,options={}){const headers={'Content-Type':'application/json',...options.headers};if(options.method&&options.method!=='GET'){if(!state.csrf)state.csrf=await api('/api/auth/csrf');headers[state.csrf.headerName]=state.csrf.token;}const r=await fetch(path,{credentials:'same-origin',...options,headers});if(r.status===204)return null;let body;try{body=await r.json();}catch{}if(!r.ok){if(r.status===401&&state.user){state.user=null;await login();}throw Error(body?.message||({401:'请先登录',403:'操作被拒绝，请刷新页面后重试',503:'服务暂不可用，请稍后重试'}[r.status]??`请求失败 (${r.status})`));}return body?.data??body;}
+async function api(path,options={}){const headers={'Content-Type':'application/json',...options.headers};if(options.method&&options.method!=='GET'){if(!state.csrf)state.csrf=await api('/api/auth/csrf');headers[state.csrf.headerName]=state.csrf.token;}const r=await fetch(path,{credentials:'same-origin',...options,headers});if(r.status===204)return null;let body;try{body=await r.json();}catch{}if(!r.ok){if(r.status===401&&state.user){state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;await login();}throw Error(body?.message||({401:'请先登录',403:'操作被拒绝，请刷新页面后重试',503:'服务暂不可用，请稍后重试'}[r.status]??`请求失败 (${r.status})`));}return body?.data??body;}
 const send=(path,method,body)=>api(path,{method,body:JSON.stringify(body)});
 function on(id,event,fn){document.getElementById(id)?.addEventListener(event,async e=>{try{await fn(e);}catch(error){toast(error.message);}});}
 function open(title,html,submit,label='保存'){document.querySelector('#modal-body').innerHTML=`<h2>${esc(title)}</h2>${html}<div class="footer"><button type="button" id="cancel">取消</button><button class="primary" id="submit">${label}</button></div>`;document.querySelector('#cancel').onclick=()=>modal.close();form.onsubmit=async e=>{e.preventDefault();const btn=document.querySelector('#submit');btn.disabled=true;try{await submit(new FormData(form));modal.close();}catch(err){toast(err.message);}finally{btn.disabled=false;}};modal.showModal();}
 const field=(label,name,value='',type='text',required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''}></label>`;
 const options=(rows,current)=>rows.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(current)?'selected':''}>${esc(x.name)}</option>`).join('');
 const icons={
+  refresh:'M20 11a8 8 0 10-2 7M20 4v7h-7',
   brand:'M9 14l6-6M6 10l-2 2a5 5 0 007 7l3-3M18 14l2-2a5 5 0 00-7-7l-3 3',
   user:'M16 8a4 4 0 11-8 0 4 4 0 018 0M4 21a8 7 0 0116 0',
   lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 15v2',
@@ -92,6 +93,7 @@ const portrait=`<svg class="portrait" viewBox="0 0 64 64" aria-hidden="true">
 </svg>`;
 
 function shell(){
+  const previous=app.querySelector('nav [aria-pressed=true]')?.getBoundingClientRect();
   const tabs={links:'短链接',analytics:'数据洞察',exports:'导出中心',keys:'API 密钥'};
   app.innerHTML=`<div class="studio">
     <header class="mast"><a href="#home" aria-label="官网">${logo}</a>
@@ -102,9 +104,15 @@ function shell(){
     </header>
     <main class="workspace"><h1>${tabs[state.tab]}</h1><section id="content"><div class="loading">正在载入…</div></section></main>
   </div>`;
+  const active=app.querySelector('nav [aria-pressed=true]');
+  if(previous&&!reducedMotion.matches&&active.animate){
+    const delta=previous.left-active.getBoundingClientRect().left;
+    active.animate([{transform:`translateX(${delta}px)`},{transform:'none'}],
+      {pseudoElement:'::before',duration:410,easing:'cubic-bezier(.2,.85,.25,1)'});
+  }
   const avatar=app.querySelector('summary img');
   if(avatar)avatar.onerror=()=>avatar.remove();
-  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.user=null;state.csrf=null;await login();});}
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(state.tab===b.dataset.tab)return;state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();});}
 async function render(){if(location.hash!=='#workspace')return;shell();const host=document.querySelector('#content');try{await ({links:renderLinks,analytics:renderAnalytics,exports:renderExports,keys:renderKeys}[state.tab])();}catch(e){if(!host.isConnected)return;document.querySelector('#content').innerHTML=`<div class="panel error">${esc(e.message)} <button id="retry">重试</button></div>`;on('retry','click',render);}}
 function groupEditor(id){const g=state.groups.find(g=>g.id===id);open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除此分组？所有链接及已删除链接将迁移到默认分组，历史统计保留。')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}
 function linkEditor(link=null){open(link?'编辑短链接':'创建短链接',field('链接名称','name',link?.name??'','text',true)+field('目标网址','targetUrl',link?.targetUrl??'','url',true)+`<label>分组<select name="groupId">${options(state.groups,link?.groupId??state.group)}</select></label>`+field('过期时间，留空表示永久','expireAt',link?.expireAt?new Date(new Date(link.expireAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local')+`<label>备注<textarea name="remark" maxlength="500">${esc(link?.remark)}</textarea></label>`,async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;await send('/api/links'+(link?'/'+link.id:''),link?'PATCH':'POST',p);toast(link?'链接已更新':'短链接已创建');await loadGroups();await renderLinks();},link?'保存修改':'创建链接');}
@@ -120,8 +128,61 @@ async function renderLinks(){const host=document.querySelector('#content');const
 function scopeParams(){const p={scopeType:state.scopeType,scopeId:state.scopeId||state.group,range:state.range};if(state.range==='CUSTOM'){p.startDate=state.startDate;p.endDate=state.endDate;}return p;}
 function chart(rows){if(!rows.length)return '<div class="empty">暂无访问数据</div>';const max=Math.max(1,...rows.map(r=>Number(r.pv))),width=700,height=200;let points=rows.map((r,i)=>`${20+i*(width-40)/Math.max(1,rows.length-1)},${height-15-Number(r.pv)/max*(height-35)}`);return `<svg class="chart" viewBox="0 0 ${width} ${height+30}" role="img" aria-label="访问趋势"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#807aff" stop-opacity=".45"/><stop offset="1" stop-color="#807aff" stop-opacity="0"/></linearGradient></defs>${[20,75,130,185].map(y=>`<line x1="20" x2="680" y1="${y}" y2="${y}" stroke="#e6e6ef" stroke-dasharray="5 5"/>`).join("")}<path class="area" d="M20,${height} L${points.join(' L')} L${width-20},${height} Z"/><path d="M${points.join(' L')}"/>${points.map((pt,i)=>`<circle cx="${pt.split(',')[0]}" cy="${pt.split(',')[1]}" r="4"><title>${esc(rows[i].bucket)} · ${Number(rows[i].pv)} PV</title></circle>`).join('')}<text x="20" y="225" fill="#7b8d7f" font-size="12">${esc(rows[0].bucket)}</text><text x="680" y="225" text-anchor="end" fill="#7b8d7f" font-size="12">${esc(rows.at(-1).bucket)}</text></svg>`;}
 function bars(items){const max=Math.max(1,...items.map(x=>Number(x.pv)));return items.length?items.map(r=>`<div class="bar-row"><span title="${esc(r.value)}">${esc(String(r.value).slice(0,15))}</span><span class="bar"><i style="width:${Number(r.pv)/max*100}%"></i></span><b>${r.pv}</b></div>`).join(''):'<div class="empty">暂无数据</div>';}
-async function renderAnalytics(){const host=document.querySelector('#content');const scope=scopeParams(),p=new URLSearchParams(scope),[report,logs]=await Promise.all([api('/api/analytics/report?'+p),api('/api/analytics/logs?'+p)]);if(!host?.isConnected)return;const o=report.overview;document.querySelector('#content').innerHTML=`<div class="toolbar"><select aria-label="统计范围" id="scope-type"><option value="GROUP" ${state.scopeType==='GROUP'?'selected':''}>分组</option><option value="LINK" ${state.scopeType==='LINK'?'selected':''}>短链接</option></select>${state.scopeType==='GROUP'?`<select aria-label="统计对象" id="scope-id">${options(state.groups,state.scopeId)}</select>`:`<input aria-label="链接 ID" id="scope-id" value="${esc(state.scopeId)}" placeholder="链接 ID">`}<select aria-label="时间范围" id="range">${Object.entries({TODAY:'今天',YESTERDAY:'昨天',LAST_7_DAYS:'最近7天',LAST_30_DAYS:'最近30天',ALL:'累计',CUSTOM:'自定义'}).map(([v,n])=>`<option value="${v}" ${v===state.range?'selected':''}>${n}</option>`).join('')}</select>${state.range==='CUSTOM'?`<input id="start" type="date" value="${state.startDate??''}"><input id="end" type="date" value="${state.endDate??''}">`:''}<button id="refresh">刷新</button><button id="export-stats" class="primary">导出统计</button></div><p class="note">按当前分组成员统计，迁移会影响历史趋势。业务时区 Asia/Shanghai，跨日、跨链接 UV 精确去重。数据存在消息消费延迟。</p><div class="metrics">${[['PV','有效跳转',o.pv],['UV','浏览器访客',o.uv]].map(([n,d,v])=>`<div class="metric">${glyph(n==="PV"?"analytics":"user")}<span>${n} <small>${d}</small></span><strong>${Number(v).toLocaleString()}</strong></div>`).join('')}</div><div class="charts"><div class="panel"><h2>访问趋势 <small>PV</small></h2>${chart(report.trend)}</div><div class="panel"><h2>浏览器分布</h2>${bars(report.distributions.BROWSER.items)}</div></div><div class="charts"><div class="panel"><h2>设备分布</h2>${bars(report.distributions.DEVICE.items)}</div><div class="panel"><h2>访客关系</h2>${bars([{value:'新访客',pv:report.visitors.newUv},{value:'老访客',pv:report.visitors.returningUv}])}<p class="note">${esc(report.visitors.classificationNote)}。范围内 UV 为浏览器 Cookie 去重。</p></div></div><div class="panel"><div class="toolbar"><h2>多维访问分析</h2><select aria-label="分析维度" id="dimension">${['OS','SOURCE','HOUR','WEEKDAY'].map(d=>`<option value="${d}">${({OS:"操作系统",SOURCE:"来源",HOUR:"小时",WEEKDAY:"星期"})[d]}</option>`).join('')}</select></div><div id="dimension-chart">${bars(report.distributions.OS.items)}</div></div><div class="panel"><div class="toolbar"><h2>访问明细</h2><button id="export-logs">导出明细</button></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>浏览器</th><th>设备</th><th>来源</th></tr></thead><tbody id="logs-body">${logRows(logs.records)}</tbody></table></div><button id="more-logs" ${logs.hasMore?'':'disabled'}>加载更多</button></div><p class="note">生成于 ${date(report.generatedAt)}。访问明细保留90天，聚合统计持续保留。</p>`;
- const apply=async()=>{state.scopeType=document.querySelector('#scope-type').value;state.scopeId=document.querySelector('#scope-id').value;state.range=document.querySelector('#range').value;delete state.startDate;delete state.endDate;if(state.range==='CUSTOM'){state.startDate=document.querySelector('#start')?.value||businessToday();state.endDate=document.querySelector('#end')?.value||state.startDate;}await renderAnalytics();};on('scope-type','change',async e=>{delete state.startDate;delete state.endDate;state.range='LAST_7_DAYS';state.scopeType=e.target.value;state.scopeId=state.scopeType==='GROUP'?state.group:state.links[0]?.id;if(!state.scopeId){toast('请先创建短链接');state.scopeType='GROUP';state.scopeId=state.group;}await renderAnalytics();});on('range','change',apply);on('scope-id','change',apply);on('refresh','click',apply);on('dimension','change',async e=>{const data=await api('/api/analytics/distribution?'+new URLSearchParams({...scopeParams(),dimensionType:e.target.value}));document.querySelector('#dimension-chart').innerHTML=bars(data.items);});
+function linkLabel(link){
+  return link ? esc(link.name)+' · '+esc(link.shortUrl.replace('https://','')) : '选择短链接';
+}
+function chooseLink(){
+  open('选择短链接',`<input id="find-link" type="search" aria-label="搜索短链接" placeholder="搜索名称、网址或短码" autofocus>
+    <div id="matches"></div><button type="button" id="next-match">加载更多</button>`,async()=>{});
+  form.querySelector('#submit').hidden=true;
+  form.onsubmit=e=>e.preventDefault();
+  const input=form.querySelector('#find-link'),list=form.querySelector('#matches'),more=form.querySelector('#next-match');
+  let page=1,version=0,timer;
+  async function search(){
+    const ticket=++version;
+    more.disabled=true;
+    try{
+      const result=await api('/api/links?'+new URLSearchParams({keyword:input.value.trim(),page,pageSize:20}));
+      if(ticket!==version||!list.isConnected)return;
+      if(page===1)list.textContent=result.records.length?'':'没有匹配的短链接';
+      for(const link of result.records){
+        const row=document.createElement('button');
+        row.type='button';
+        row.innerHTML=glyph('brand')+'<span>'+linkLabel(link)+'</span>';
+        row.setAttribute('aria-pressed',String(link.id)===String(state.scopeId));
+        row.onclick=()=>{
+          modal.close();
+          state.scopeType="LINK";
+          state.scopeId=link.id;
+          state.chosen=link;
+          renderAnalytics().catch(e=>toast(e.message));
+        };
+        list.append(row);
+      }
+      more.hidden=page*20>=result.total;
+      page++;
+    }catch(e){if(ticket===version){list.textContent=e.message;page=1;more.hidden=false;}}
+    finally{if(ticket===version)more.disabled=false;}
+  }
+  input.oninput=()=>{
+    version++;
+    clearTimeout(timer);
+    page=1;
+    list.textContent='正在搜索…';
+    more.disabled=true;
+    timer=setTimeout(search,230);
+  };
+  more.onclick=search;
+  modal.addEventListener('close',()=>{clearTimeout(timer);version++;},{once:true});
+  search();
+}
+let reportVersion=0;
+async function renderAnalytics(){
+  const version=++reportVersion;
+  const selected=[...state.links,state.chosen].find(l=>l&&String(l.id)===String(state.scopeId));
+  const host=document.querySelector('#content');const scope=scopeParams(),p=new URLSearchParams(scope),[report,logs]=await Promise.all([api('/api/analytics/report?'+p),api('/api/analytics/logs?'+p)]);if(!host?.isConnected||version!==reportVersion)return;const o=report.overview;document.querySelector('#content').innerHTML=`<div class="toolbar"><select aria-label="统计范围" id="scope-type"><option value="GROUP" ${state.scopeType==='GROUP'?'selected':''}>分组</option><option value="LINK" ${state.scopeType==='LINK'?'selected':''}>短链接</option></select>${state.scopeType==='GROUP'?`<select aria-label="统计对象" id="scope-id">${options(state.groups,state.scopeId)}</select>`:`<button id="scope-id" value="${esc(state.scopeId)}" aria-haspopup="dialog">${glyph("brand")}<span>${linkLabel(selected)}</span></button>`}<select aria-label="时间范围" id="range">${Object.entries({TODAY:'今天',YESTERDAY:'昨天',LAST_7_DAYS:'最近7天',LAST_30_DAYS:'最近30天',ALL:'累计',CUSTOM:'自定义'}).map(([v,n])=>`<option value="${v}" ${v===state.range?'selected':''}>${n}</option>`).join('')}</select>${state.range==='CUSTOM'?`<input id="start" type="date" value="${state.startDate??''}"><input id="end" type="date" value="${state.endDate??''}">`:''}<button id="refresh">${glyph("refresh")}刷新</button><button id="export-stats" class="primary">导出统计</button></div><p class="note">按当前分组成员统计，迁移会影响历史趋势。业务时区 Asia/Shanghai，跨日、跨链接 UV 精确去重。数据存在消息消费延迟。</p><div class="metrics">${[['PV','有效跳转',o.pv],['UV','浏览器访客',o.uv]].map(([n,d,v])=>`<div class="metric">${glyph(n==="PV"?"analytics":"user")}<span>${n} <small>${d}</small></span><strong>${Number(v).toLocaleString()}</strong></div>`).join('')}</div><div class="charts"><div class="panel"><h2>访问趋势 <small>PV</small></h2>${chart(report.trend)}</div><div class="panel"><h2>浏览器分布</h2>${bars(report.distributions.BROWSER.items)}</div></div><div class="charts"><div class="panel"><h2>设备分布</h2>${bars(report.distributions.DEVICE.items)}</div><div class="panel"><h2>访客关系</h2>${bars([{value:'新访客',pv:report.visitors.newUv},{value:'老访客',pv:report.visitors.returningUv}])}<p class="note">${esc(report.visitors.classificationNote)}。范围内 UV 为浏览器 Cookie 去重。</p></div></div><div class="panel"><div class="toolbar"><h2>多维访问分析</h2><select aria-label="分析维度" id="dimension">${['OS','SOURCE','HOUR','WEEKDAY'].map(d=>`<option value="${d}">${({OS:"操作系统",SOURCE:"来源",HOUR:"小时",WEEKDAY:"星期"})[d]}</option>`).join('')}</select></div><div id="dimension-chart">${bars(report.distributions.OS.items)}</div></div><div class="panel"><div class="toolbar"><h2>访问明细</h2><button id="export-logs">导出明细</button></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>浏览器</th><th>设备</th><th>来源</th></tr></thead><tbody id="logs-body">${logRows(logs.records)}</tbody></table></div><button id="more-logs" ${logs.hasMore?'':'disabled'}>加载更多</button></div><p class="note">生成于 ${date(report.generatedAt)}。访问明细保留90天，聚合统计持续保留。</p>`;
+ if(state.scopeType==="LINK")on("scope-id","click",chooseLink);
+ const apply=async()=>{state.scopeType=document.querySelector('#scope-type').value;state.scopeId=document.querySelector('#scope-id').value;state.range=document.querySelector('#range').value;delete state.startDate;delete state.endDate;if(state.range==='CUSTOM'){state.startDate=document.querySelector('#start')?.value||businessToday();state.endDate=document.querySelector('#end')?.value||state.startDate;}await renderAnalytics();};on('scope-type','change',async e=>{delete state.startDate;delete state.endDate;state.range='LAST_7_DAYS';state.scopeType=e.target.value;state.scopeId=state.scopeType==='GROUP'?state.group:state.links[0]?.id??state.chosen?.id;if(!state.scopeId){e.target.value='GROUP';state.scopeType='GROUP';state.scopeId=state.group;chooseLink();return;}await renderAnalytics();});on('range','change',apply);on('scope-id','change',apply);on('refresh','click',apply);on('dimension','change',async e=>{const data=await api('/api/analytics/distribution?'+new URLSearchParams({...scopeParams(),dimensionType:e.target.value}));document.querySelector('#dimension-chart').innerHTML=bars(data.items);});
  for(const [id,type]of [['export-stats','STATISTICS'],['export-logs','ACCESS_LOGS']])on(id,'click',async()=>{await send('/api/exports','POST',{...scopeParams(),exportType:type});toast('已提交导出任务');if(state.tab==='exports')await renderExports();});let cursor=logs.nextCursor;on('more-logs','click',async e=>{const btn=e.target;btn.disabled=true;try{const next=await api('/api/analytics/logs?'+new URLSearchParams({...scopeParams(),cursor}));if(!btn.isConnected)return;document.querySelector('#logs-body').insertAdjacentHTML('beforeend',logRows(next.records));cursor=next.nextCursor;btn.disabled=!next.hasMore;}catch(err){btn.disabled=false;throw err;}});}
 function logRows(rows){return rows.map(r=>`<tr><td>${date(r.accessTime)}</td><td>${esc(r.browser)}</td><td>${esc(r.device)}</td><td>${esc(r.sourceDomain)}</td></tr>`).join('');}
 let exportTimer,exportPage=1;async function renderExports(){clearTimeout(exportTimer);const host=document.querySelector('#content'),page=exportPage;const data=await api('/api/exports?page='+page+'&pageSize=20');if(!host?.isConnected||page!==exportPage)return;document.querySelector('#content').innerHTML=`<div class="panel"><div class="toolbar"><h2>${glyph("exports")} 导出任务</h2><button id="refresh-exports">刷新任务</button><span class="note">每人同时1个任务 · XLSX · 文件完成后保留24小时</span></div><div class="table-wrap"><table><tr><th>任务</th><th>状态</th><th>已处理行数</th><th>创建时间</th><th>文件有效期</th><th>操作</th></tr>${data.records.map(r=>`<tr><td>#${r.id}<div class="note">${r.exportType==='ACCESS_LOGS'?'访问明细':'统计报表'}</div></td><td><span class="tag">${statusNames[r.status]??r.status}</span>${r.errorMessage?`<div class="note">${esc(r.errorMessage)}</div>`:''}</td><td>${r.exportedRows}</td><td>${date(r.createdAt)}</td><td>${r.expireAt?date(r.expireAt):'—'}</td><td>${r.status==='SUCCESS'?`<a href="/api/exports/${r.id}/download">下载 XLSX ↓</a>`:'—'}</td></tr>`).join('')}</table></div>${!data.records.length?'<div class="empty"><strong>还没有导出任务</strong>前往数据洞察页面发起导出。</div>':''}<div class="toolbar"><button id="export-prev" ${page<=1?'disabled':''}>上一页</button><span>第 ${page} 页 · 共 ${data.total} 条</span><button id="export-next" ${page*20>=data.total?'disabled':''}>下一页</button></div></div>`;on('export-prev','click',()=>{exportPage--;return renderExports()});on('export-next','click',()=>{exportPage++;return renderExports()});on('refresh-exports','click',renderExports);if(data.records.some(r=>['RUNNING','PENDING'].includes(r.status)))exportTimer=setTimeout(()=>{if(state.tab==='exports')renderExports().catch(e=>toast(e.message));},4000);}
@@ -285,5 +346,16 @@ async function route(){
     if(location.hash==='#workspace')await login();
   }
 }
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button,.cta');
+  if(!button||reducedMotion.matches)return;
+  const box=button.getBoundingClientRect();
+  const ring=document.createElement('i');
+  ring.className='tap';
+  ring.style.left=(e.detail?e.clientX:box.left+box.width/2)+'px';
+  ring.style.top=(e.detail?e.clientY:box.top+box.height/2)+'px';
+  (modal.open?modal:document.body).append(ring);
+  setTimeout(()=>ring.remove(),540);
+},true);
 window.addEventListener('hashchange',route);
 route();
