@@ -12,6 +12,7 @@ function open(title,html,submit,label='保存'){document.querySelector('#modal-b
 const field=(label,name,value='',type='text',required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''}></label>`;
 const options=(rows,current)=>rows.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(current)?'selected':''}>${esc(x.name)}</option>`).join('');
 const icons={
+  arrow:'M4 12h16m-7-7 7 7-7 7',
   calendar:'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 15h2m4 0h2',
   copy:'M9 9h12v12H9zM5 15H3V3h12v2',
   edit:'M4 16L16 4a2.8 2.8 0 014 4L8 20l-5 1zM14 6l4 4',
@@ -428,27 +429,236 @@ bearer_token_env_var = "JOBB_API_KEY"</pre></div>`;
  on('create-key','click',()=>open('创建 API Key',field('名称','name','','text',true)+`<label>权限<select name="permission"><option value="READ_ONLY">只读，推荐</option><option value="READ_WRITE">读写，可创建和修改链接</option></select></label>`+dateField('expireAt','','有效期'),async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;const key=await send('/api/api-keys','POST',p);modal.close();await renderKeys();setTimeout(()=>{open('保存 API 密钥',`<pre id="new-key">${esc(key.key)}</pre><button type="button" id="copy-key">复制密钥</button>`,async()=>{},'我已保存');on('copy-key','click',async()=>{await navigator.clipboard.writeText(key.key);toast('密钥已复制，请安全保存');});},0);},'生成密钥'));
  document.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{if(confirm('撤销此 Key？'))try{await send('/api/api-keys/'+b.dataset.revoke+'/revoke','POST',{});await renderKeys();}catch(e){toast(e.message);}});}
 
-// 在交叉点分层绘制渐变管线。
-function ribbon(){
-  let tube='';
-  for(let i=0;i<=720;i++){
-    const t=(i-46)*Math.PI/360, x=480+362*Math.sin(t), y=235+139*Math.sin(2*t);
-    tube+=`<circle opacity="${Math.min(1,(720-i)/22)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(47+10*Math.cos(t)).toFixed(1)}" fill="url(#silk)" transform="rotate(${Math.atan2(278*Math.cos(2*t),362*Math.cos(t))*180/Math.PI} ${x} ${y})"/>`;
+// 闭合曲线沿切线扫出扭转的椭圆截面，两个方向的索引在接缝处循环。
+function infinityMesh(){
+  const {sin,cos,PI,hypot}=Math;
+  const rings=320,sides=48,count=rings*sides;
+  const vertices=new Float32Array(count*6),indices=new Uint16Array(count*6);
+  const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d];
+  const unit=v=>{const length=hypot(...v);return v.map(x=>x/length);};
+  for(let i=0;i<rings;i++){
+    const t=2*PI*i/rings;
+    const center=[350*sin(t),148*sin(2*t),126*cos(t)];
+    const tangent=unit([350*cos(t),296*cos(2*t),-126*sin(t)]);
+    const side=unit(cross([0,0,1],tangent)),up=cross(tangent,side);
+    const twist=.83*sin(2*t+.55)+.24;
+    for(let j=0;j<sides;j++){
+      const index=i*sides+j,angle=2*PI*j/sides;
+      const w=74*cos(angle),h=47*sin(angle);
+      const u=w*cos(twist)-h*sin(twist),v=w*sin(twist)+h*cos(twist);
+      for(let k=0;k<3;k++)vertices[6*index+k]=center[k]+side[k]*u+up[k]*v;
+      const right=i*sides+(j+1)%sides;
+      const next=(index+sides)%count,diagonal=(right+sides)%count;
+      indices.set([index,right,next,right,diagonal,next],6*index);
+    }
   }
-  return `<svg class="ribbon" viewBox="0 0 960 470" aria-hidden="true">
-    <defs><linearGradient id="silk" x2="0" y2="1">
-      <stop stop-color="#3336ae"/><stop offset=".09" stop-color="#699eff"/>
-      <stop offset=".22" stop-color="#cdfaff"/><stop offset=".29" stop-color="#fcfbff"/>
-      <stop offset=".4" stop-color="#a4a8ff"/><stop offset=".58" stop-color="#6251ff"/>
-      <stop offset=".8" stop-color="#311ba7"/><stop offset=".94" stop-color="#bd80ff"/>
-      <stop offset="1" stop-color="#ffe5ff"/>
-    </linearGradient></defs>${tube}
-    <g text-anchor="middle" fill="#17153e" font-weight="800" font-size="47" letter-spacing="-2">
-      <text x="279" y="251">短链接</text>
-      <text x="681" y="251" fill="#5531cb">无限可能</text>
-    </g></svg>`;
+  // 截面随路径扭转，用曲面两条切线求真实法线。
+  const delta=(a,b)=>[0,1,2].map(k=>vertices[6*a+k]-vertices[6*b+k]);
+  for(let i=0;i<count;i++){
+    const row=i-i%sides;
+    const across=delta(row+(i+1)%sides,row+(i+sides-1)%sides);
+    const along=delta((i+sides)%count,(i+count-sides)%count);
+    vertices.set(unit(cross(across,along)),6*i+3);
+  }
+  return {vertices,indices};
 }
 
+function renderRing(gl){
+  const program=gl.createProgram();
+  function attach(type,source){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    gl.attachShader(program,shader);
+    gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER,`
+    attribute vec3 position,normal;
+    uniform vec3 angles;
+    uniform float lift;
+    varying vec3 p,n;
+    varying float shade;
+    vec2 rotate2d(vec2 v,float angle){
+      float c=cos(angle),s=sin(angle);
+      return mat2(c,s,-s,c)*v;
+    }
+    vec3 rotate3d(vec3 v){
+      v.yz=rotate2d(v.yz,angles.x);
+      v.xz=rotate2d(v.xz,angles.y);
+      v.xy=rotate2d(v.xy,angles.z);
+      return v;
+    }
+    void main(){
+      p=rotate3d(position);
+      n=rotate3d(normal);
+      shade=1.-.62*exp(-dot(position.xy,position.xy)/19000.)*smoothstep(0.,140.,-position.z);
+      float w=1.-p.z/1340.;
+      gl_Position=vec4(p.x/520.,(p.y+lift)/360.,-p.z/750.,w);
+    }
+  `);
+  attach(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    varying vec3 p,n;
+    varying float shade;
+    uniform float time;
+    float band(float d,float width){return exp(-d*d/(width*width));}
+    void main(){
+      vec3 N=normalize(n),V=normalize(vec3(0.,0.,1340.)-p);
+      vec3 R=reflect(-V,N);
+      float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
+      float tint=.5+.5*sin(p.x*.005+R.x*1.8+time*.42);
+      vec3 dye=mix(vec3(.10,.23,.86),vec3(.49,.21,.98),tint);
+      float light=dot(N,normalize(vec3(-.42,.85,.42)))*.5+.5;
+      vec3 color=mix(vec3(.058,.045,.29),dye,smoothstep(.13,.97,light));
+      // 模拟摄影棚弧形柔光箱与两侧冷暖轮廓光。
+      float key=R.y-.32*R.x+.15*R.z-.54+.1*sin(time);
+      color+=vec3(.41,.52,.65)*band(key,.27);
+      color+=vec3(.64,.64,.56)*band(key,.112);
+      color+=vec3(.24,.61,.84)*band(R.x+.38*R.z+.78,.18);
+      color+=vec3(.65,.47,.66)*band(R.y+.24*R.x+.84,.157);
+      color+=vec3(.24,.26,.39)*band(R.y+R.x*.21+.62,.045);
+      color=mix(color,vec3(.86,.89,1.),rim*.93);
+      gl_FragColor=vec4(color*shade,1.);
+    }
+  `);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+    gl.deleteProgram(program);
+    return null;
+  }
+  gl.useProgram(program);
+  const {vertices,indices}=infinityMesh();
+  function upload(target,data){
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(target,buffer);
+    gl.bufferData(target,data,gl.STATIC_DRAW);
+    return buffer;
+  }
+  const mesh=upload(gl.ARRAY_BUFFER,vertices),faces=upload(gl.ELEMENT_ARRAY_BUFFER,indices);
+  for(const [name,offset] of [['position',0],['normal',12]]){
+    const id=gl.getAttribLocation(program,name);
+    gl.enableVertexAttribArray(id);
+    gl.vertexAttribPointer(id,3,gl.FLOAT,false,24,offset);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  const angles=gl.getUniformLocation(program,'angles'),time=gl.getUniformLocation(program,'time'),lift=gl.getUniformLocation(program,'lift');
+  return {
+    draw(a,b,c,t){
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform3f(angles,a,b,c);
+      gl.uniform1f(time,t);
+      gl.uniform1f(lift,12+10*Math.sin(t*1.45));
+      gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+    },
+    dispose(){
+      gl.deleteBuffer(mesh);gl.deleteBuffer(faces);gl.deleteProgram(program);
+    }
+  };
+}
+
+// 无 WebGL 时保留平滑的矢量轮廓和点击动效。
+function ringFallback(stage){
+  stage.innerHTML=`<svg viewBox="0 0 1040 720" aria-hidden="true">
+    <defs>
+      <linearGradient id="glaze" x2=".32" y2="1">
+        <stop stop-color="#3326c5"/><stop offset=".19" stop-color="#90cbff"/>
+        <stop offset=".37" stop-color="#5859fb"/><stop offset=".68" stop-color="#301395"/>
+        <stop offset=".89" stop-color="#ac74ff"/><stop offset="1" stop-color="#4932ed"/>
+      </linearGradient>
+      <linearGradient id="shine" gradientUnits="userSpaceOnUse" x1="482" y1="306" x2="558" y2="394">
+        <stop stop-color="#4825d7"/><stop offset=".19" stop-color="#9fbaff"/>
+        <stop offset=".28" stop-color="#f3ffff"/><stop offset=".46" stop-color="#7755ff"/>
+        <stop offset=".82" stop-color="#211677"/><stop offset="1" stop-color="#ae80ff"/>
+      </linearGradient>
+      <radialGradient id="fade"><stop offset=".46" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+      <mask id="crossing"><circle cx="520" cy="350" r="164" fill="url(#fade)"/></mask>
+    </defs>
+    <g transform="rotate(-12 520 350)" fill="none" stroke-width="116">
+      <path stroke="url(#glaze)" d="M520 350C340 174 160 112 160 350S340 526 520 350 880 112 880 350 700 526 520 350Z"/>
+      <path stroke="url(#shine)" mask="url(#crossing)" d="M160 350C160 588 340 526 520 350S880 112 880 350"/>
+    </g></svg>`;
+  stage.onclick=()=>{
+    if(!reducedMotion.matches)stage.firstElementChild.animate(
+      [{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:1300,easing:'ease-in-out'});
+  };
+  const sync=()=>{stage.disabled=reducedMotion.matches;};
+  sync();
+  reducedMotion.addEventListener('change',sync);
+  return ()=>{
+    reducedMotion.removeEventListener('change',sync);
+    stage.onclick=null;
+  };
+}
+
+function sculpture(stage){
+  const canvas=stage.querySelector('canvas');
+  const gl=canvas.getContext('webgl',{antialias:true,alpha:true});
+  const ring=gl&&renderRing(gl);
+  if(!ring)return ringFallback(stage);
+  const {sin,cos,PI}=Math;
+  const start=performance.now();
+  let x=0,y=0,tx=0,ty=0,spin=-3000,last=0,frame,visible=true;
+  function draw(now){
+    const still=reducedMotion.matches;
+    const progress=Math.min(1,Math.max(0,(now-spin)/1900));
+    const t=still?0:(now-start)*.00065;
+    const ease=1-Math.exp(-Math.max(0,now-last)/125);
+    x=still?0:x+(tx-x)*ease;
+    y=still?0:y+(ty-y)*ease;
+    const turn=still?0:PI*(1-cos(PI*progress));
+    const entrance=still?0:Math.pow(Math.max(0,1-t/.9),3);
+    ring.draw(.16+.12*sin(t)+y*.46+turn-.84*entrance,
+      -.15+.18*cos(t*.77)+x*.59+.65*entrance,.19+.07*sin(t*.62),t);
+    last=now;
+  }
+  function loop(now){
+    if(!stage.isConnected||!visible||reducedMotion.matches)return;
+    if(now-last>15)draw(now);
+    frame=requestAnimationFrame(loop);
+  }
+  function resize(){
+    const width=Math.min(1800,Math.round(stage.clientWidth*Math.min(2,devicePixelRatio)));
+    if(canvas.width!==width){canvas.width=width;canvas.height=Math.round(width*720/1040);}
+    draw(performance.now());
+  }
+  const restart=()=>{
+    cancelAnimationFrame(frame);
+    spin=-3000;
+    stage.disabled=reducedMotion.matches;
+    resize();
+    if(!stage.disabled&&visible)frame=requestAnimationFrame(loop);
+  };
+  const observer=new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    cancelAnimationFrame(frame);
+    if(visible)loop(performance.now());
+  });
+  const size=new ResizeObserver(resize);
+  observer.observe(stage);
+  size.observe(stage);
+  stage.onpointermove=e=>{
+    if(reducedMotion.matches||e.pointerType==='touch')return;
+    const box=stage.getBoundingClientRect();
+    tx=(e.clientX-box.left)/box.width-.5;ty=(e.clientY-box.top)/box.height-.5;
+  };
+  stage.onpointerleave=()=>{tx=ty=0;};
+  stage.onclick=()=>{if(performance.now()-spin>1900)spin=performance.now();};
+  reducedMotion.addEventListener('change',restart);
+  function dispose(){
+    cancelAnimationFrame(frame);observer.disconnect();size.disconnect();
+    reducedMotion.removeEventListener('change',restart);
+    stage.onpointermove=stage.onpointerleave=stage.onclick=null;
+    canvas.removeEventListener('webglcontextlost',fallback);
+    ring.dispose();
+  }
+  function fallback(){dispose();releaseScene=ringFallback(stage);}
+  canvas.addEventListener('webglcontextlost',fallback);
+  restart();
+  return dispose;
+}
+let releaseScene;
 function home(){
   document.title='JOBB · 短链接平台';
   app.innerHTML=`<div class="site">
@@ -458,12 +668,9 @@ function home(){
     </header>
     <main>
       <section class="showcase">
-        <h1 class="loop-title">短链接，无限可能。</h1>
-        <div class="choices"><a class="cta" href="#workspace">进入工作台</a><a href="#product">探索功能</a></div>
-        <button class="cosmos" aria-label="播放无限环动画">
-          <span class="rotor">${ribbon()}</span>
-          ${Array.from({length:18},(_,i)=>`<i style="--angle:${20*i}deg;--delay:${i%4*70}ms"></i>`).join('')}
-        </button>
+        <div class="intro"><h1>短链接，<br><span>无限可能。</span></h1>
+        <div class="choices"><a class="cta" href="#workspace">进入工作台${glyph("arrow")}</a><a href="#product">探索功能</a></div></div>
+        <button class="cosmos" aria-label="旋转无限环"><canvas aria-hidden="true"></canvas></button>
       </section>
       <section id="product" class="feature">
         <h2>长网址，短着发。</h2>
@@ -500,27 +707,7 @@ function home(){
       `<div>${glyph(i===1?'exports':'brand')}${v}</div>`).join('');
   });
   buttons[0].click();
-  const stage=app.querySelector('.cosmos');
-  stage.onpointermove=e=>{
-    if(reducedMotion.matches||e.pointerType==='touch')return;
-    const rect=stage.getBoundingClientRect();
-    stage.style.transform=`perspective(2200px) rotateX(${(0.5-(e.clientY-rect.top)/rect.height)*32}deg) rotateY(${((e.clientX-rect.left)/rect.width-.5)*28}deg)`;
-  };
-  stage.onpointerleave=()=>stage.style.transform='';
-  stage.onclick=()=>{
-    if(reducedMotion.matches)return;
-    stage.classList.remove('burst');
-    void stage.offsetWidth;
-    stage.classList.add('burst');
-    const rotor=stage.querySelector('.rotor');
-    rotor.getAnimations().forEach(animation=>animation.cancel());
-    rotor.animate([
-      {transform:'rotateX(0deg)'},
-      {transform:'rotateX(-18deg) scale(1.03)',offset:.2},
-      {transform:'rotateX(345deg) scale(.94)',offset:.8},
-      {transform:'rotateX(360deg)'}
-    ],{duration:1500,easing:'cubic-bezier(.3,.1,.24,1)'});
-  };
+  releaseScene=sculpture(app.querySelector('.cosmos'));
   trackSections();
 }
 
@@ -603,10 +790,11 @@ async function route(){
   clearTimeout(exportTimer);
   const hash=location.hash.slice(1);
   if(hash!=='workspace'){
-    if(!document.querySelector('.site'))home();
+    if(!document.querySelector('.site')||!releaseScene)home();
     glide(hash);
     return;
   }
+  releaseScene?.();releaseScene=null;
   resetScroll();
   document.title='JOBB · 工作台';
   try{
