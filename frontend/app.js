@@ -12,14 +12,19 @@ function open(title,html,submit,label='保存'){document.querySelector('#modal-b
 const field=(label,name,value='',type='text',required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''}></label>`;
 const options=(rows,current)=>rows.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(current)?'selected':''}>${esc(x.name)}</option>`).join('');
 const icons={
+  copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+  edit:'M4 16L16 4a2.8 2.8 0 014 4L8 20l-5 1zM14 6l4 4',
+  done:'M4 12l5 5L20 6',
+  folder:'M3 6h7l2 3h9v11H3z',
+  search:'M17 10a7 7 0 11-14 0 7 7 0 0114 0M15 15l6 6',
+  nodes:'M9 5h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM12 11v2H5v3m7-3h7v3',
   refresh:'M20 11a8 8 0 10-2 7M20 4v7h-7',
   brand:'M9 14l6-6M6 10l-2 2a5 5 0 007 7l3-3M18 14l2-2a5 5 0 00-7-7l-3 3',
   user:'M16 8a4 4 0 11-8 0 4 4 0 018 0M4 21a8 7 0 0116 0',
   lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 15v2',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 11-6 0 3 3 0 016 0',
-  arrow:'M3 12h17m-7-7 7 7-7 7',
   analytics:'M4 20v-7m8 7V4m8 16V9',
-  exports:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  exports:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4',
   keys:'M14 6l6 6-6 6M9 6l-6 6 6 6'
 };
 const glyph=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]||icons.brand}"/></svg>`;
@@ -72,7 +77,7 @@ async function login(){
       <label for="secret">密码</label>
       <div class="entry">${glyph('lock')}<input id="secret" name="password" placeholder="请输入密码" type="password" autocomplete="current-password" required>
       <button id="reveal" type="button" aria-label="显示密码" aria-pressed="false">${glyph('eye')}</button></div>
-      <button class="primary" type="submit">登录工作台 ${glyph('arrow')}</button>
+      <button class="primary" type="submit">登录工作台</button>
       <p id="login-error" class="error" role="alert"></p>
     </form></section></main>`;
   on('reveal','click',()=>{
@@ -81,7 +86,7 @@ async function login(){
     document.querySelector('#reveal').setAttribute('aria-pressed',input.type==='text');
   });
   document.querySelector('#login-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.primary');b.disabled=true;try{await send('/api/auth/login','POST',Object.fromEntries(new FormData(e.target)));state.user=await api('/api/auth/me');await loadGroups();if(location.hash==="#workspace")await render();}catch(err){if(document.querySelector("#login-error"))document.querySelector('#login-error').textContent=err.message;}finally{b.disabled=false;}};}
-async function loadGroups(){state.groups=await api('/api/groups');if(!state.groups.some(g=>g.id===state.group))state.group=state.groups[0]?.id;if(!state.scopeId)state.scopeId=state.group;}
+async function loadGroups(){state.groups=await api('/api/groups');if(!state.groups.some(g=>String(g.id)===String(state.group)))state.group=state.groups[0]?.id;if(!state.scopeId)state.scopeId=state.group;}
 
 const portrait=`<svg class="portrait" viewBox="0 0 64 64" aria-hidden="true">
   <circle cx="32" cy="32" r="32" fill="#ffcf96"/>
@@ -114,13 +119,76 @@ function shell(){
   if(avatar)avatar.onerror=()=>avatar.remove();
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(state.tab===b.dataset.tab)return;state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();});}
 async function render(){if(location.hash!=='#workspace')return;shell();const host=document.querySelector('#content');try{await ({links:renderLinks,analytics:renderAnalytics,exports:renderExports,keys:renderKeys}[state.tab])();}catch(e){if(!host.isConnected)return;document.querySelector('#content').innerHTML=`<div class="panel error">${esc(e.message)} <button id="retry">重试</button></div>`;on('retry','click',render);}}
-function groupEditor(id){const g=state.groups.find(g=>g.id===id);open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除此分组？所有链接及已删除链接将迁移到默认分组，历史统计保留。')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}
-function linkEditor(link=null){open(link?'编辑短链接':'创建短链接',field('链接名称','name',link?.name??'','text',true)+field('目标网址','targetUrl',link?.targetUrl??'','url',true)+`<label>分组<select name="groupId">${options(state.groups,link?.groupId??state.group)}</select></label>`+field('过期时间，留空表示永久','expireAt',link?.expireAt?new Date(new Date(link.expireAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local')+`<label>备注<textarea name="remark" maxlength="500">${esc(link?.remark)}</textarea></label>`,async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;await send('/api/links'+(link?'/'+link.id:''),link?'PATCH':'POST',p);toast(link?'链接已更新':'短链接已创建');await loadGroups();await renderLinks();},link?'保存修改':'创建链接');}
-async function renderLinks(){const host=document.querySelector('#content');const p=new URLSearchParams({groupId:state.group??'',keyword:state.keyword,status:state.status,page:state.page,pageSize:20});const data=await api('/api/links?'+p);if(!host?.isConnected)return;state.links=data.records;state.total=data.total;document.querySelector('#content').innerHTML=`<div class="links-layout"><aside class="panel groups"><div class="row"><b>我的分组</b><button id="add-group" class="btn-link">＋</button></div>${state.groups.map(g=>`<div class="group ${g.id===state.group?'active':''}" data-group="${g.id}" draggable="${!g.isDefault}"><button class="select-group">${esc(g.name)} ${g.isDefault?'⌂':''}</button><small>${g.linkCount}</small><button class="edit-group" title="管理分组">⋯</button></div>`).join('')}</aside><div class="panel"><div class="toolbar"><input id="search" placeholder="搜索名称、网址或短码" value="${esc(state.keyword)}"><select aria-label="链接状态" id="filter"><option value="">全部状态</option>${['ACTIVE','DISABLED','EXPIRED','DELETED'].map(s=>`<option value="${s}" ${s===state.status?'selected':''}>${statusNames[s]}</option>`).join('')}</select><button id="batch-create">批量创建</button><button id="create" class="primary">＋ 创建链接</button></div><div id="selection" class="selection" ${state.selected.size?'':'hidden'}>已选 <span id="selected-count">${state.selected.size}</span> 条 <button data-batch="move">移动</button> <button data-batch="enable">启用</button> <button data-batch="disable">停用</button> <button data-batch="delete" class="danger">删除</button> <button id="compare">对比</button></div>${data.records.length?`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="select-all" aria-label="选择全部"></th><th>链接 / 目标</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>${data.records.map(l=>`<tr><td><input type="checkbox" data-select="${l.id}" ${state.selected.has(l.id)?'checked':''} aria-label="选择${esc(l.name)}"></td><td><div class="name">${esc(l.name)}</div><a href="${esc(l.shortUrl)}" target="_blank" rel="noopener noreferrer">${esc(l.shortUrl.replace('https://',''))} ↗</a><div class="url" title="${esc(l.targetUrl)}">${esc(l.targetUrl)}</div></td><td><span class="tag ${l.status.toLowerCase()}">${statusNames[l.status]}</span></td><td><small>${date(l.createdAt)}</small></td><td><div class="actions"><button data-copy="${l.id}">复制</button><button data-stats="${l.id}">统计</button>${l.status!=='DELETED'?`<button data-edit="${l.id}">编辑</button><button data-status="${l.id}">${l.status==='DISABLED'?'启用':'停用'}</button><button data-delete="${l.id}" class="danger">删除</button>`:''}</div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><strong>让第一个链接开始连接</strong>创建短链接，分享你的内容，并在这里观察访问。</div>'}<div class="pager"><small>共 ${data.total} 条</small><button id="prev" ${state.page===1?'disabled':''}>上一页</button><span>${state.page}</span><button id="next" ${state.page*20>=data.total?'disabled':''}>下一页</button></div></div></div>`;
- document.querySelectorAll('[data-group]').forEach(el=>{el.querySelector('.select-group').onclick=()=>{state.group=el.dataset.group;state.page=1;state.selected.clear();renderLinks().catch(e=>toast(e.message));};el.querySelector('.edit-group').onclick=()=>groupEditor(el.dataset.group);el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.group);el.ondragover=e=>e.preventDefault();el.ondrop=async e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain'),to=el.dataset.group;const ids=state.groups.filter(g=>!g.isDefault).map(g=>g.id);if(!ids.includes(from)||!ids.includes(to))return;ids.splice(ids.indexOf(from),1);ids.splice(ids.indexOf(to),0,from);try{await send('/api/groups/order','PUT',{groupIds:ids});await loadGroups();await renderLinks();}catch(err){toast(err.message);await loadGroups();await renderLinks();}};});
- on('add-group','click',()=>open('新建分组',field('分组名称','name','','text',true),async f=>{await send('/api/groups','POST',{name:f.get('name')});await loadGroups();await renderLinks();}));on('create','click',()=>linkEditor());on('search','keydown',async e=>{if(e.key==='Enter'){state.keyword=e.target.value;state.page=1;await renderLinks();}});on('filter','change',async e=>{state.status=e.target.value;state.page=1;await renderLinks();});on('prev','click',async()=>{state.page--;await renderLinks();});on('next','click',async()=>{state.page++;await renderLinks();});
- const selectUpdate=()=>{document.querySelector('#selection').hidden=!state.selected.size;document.querySelector('#selected-count').textContent=state.selected.size;};document.querySelectorAll('[data-select]').forEach(b=>b.onchange=()=>{b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);selectUpdate();});on('select-all','change',e=>{document.querySelectorAll('[data-select]').forEach(b=>{b.checked=e.target.checked;b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);});selectUpdate();});
- for(const [attribute,action]of Object.entries({copy:async l=>{await navigator.clipboard.writeText(l.shortUrl);toast('已复制短链接');},edit:l=>linkEditor(l),stats:async l=>{state.tab='analytics';state.scopeType='LINK';state.scopeId=l.id;state.range='LAST_7_DAYS';delete state.startDate;delete state.endDate;await render();},status:async l=>{await send('/api/links/'+l.id+'/status','PATCH',{status:l.status==='DISABLED'?1:0});await renderLinks();},delete:async l=>{if(confirm('永久删除此链接？短码不会重复使用，统计会保留。')){await send('/api/links/'+l.id,'DELETE',{});await loadGroups();await renderLinks();}}})){document.querySelectorAll(`[data-${attribute}]`).forEach(b=>b.onclick=async()=>{try{await action(state.links.find(l=>l.id===b.dataset[attribute]));}catch(e){toast(e.message);}});}
+function groupEditor(id){const g=state.groups.find(g=>String(g.id)===String(id));open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除此分组？所有链接及已删除链接将迁移到默认分组，历史统计保留。')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}
+function linkRow(l){
+  const id=esc(l.id), name=esc(l.name), checked=state.selected.has(String(l.id));
+  return `<article class="link-row">
+    <input type="checkbox" data-select="${id}" ${checked?'checked':''} aria-label="选择${name}">
+    <div class="link-info">
+      <div class="link-title"><strong title="${name}">${name}</strong><span class="tag ${l.status.toLowerCase()}">${statusNames[l.status]}</span></div>
+      <div class="address"><a href="${esc(l.shortUrl)}" target="_blank" rel="noopener noreferrer">${esc(l.shortUrl.replace('https://',''))}</a>
+        <button data-copy="${id}" aria-live="polite">${glyph('copy')}复制</button>
+      </div>
+      <div class="target" title="${esc(l.targetUrl)}">${esc(l.targetUrl)}</div>
+    </div>
+    <time title="创建时间">${date(l.createdAt)}</time>
+    <div class="link-tools">
+      <button data-stats="${id}">${glyph('analytics')}统计</button>
+      ${l.status==='DELETED'?'':`<button data-edit="${id}">${glyph('edit')}编辑</button>
+        <details class="overflow"><summary aria-label="更多操作" title="更多操作">•••</summary><div>
+          <button data-status="${id}">${l.status==='DISABLED'?'启用':'停用'}</button>
+          <button data-delete="${id}" class="danger">删除</button>
+        </div></details>`}
+    </div>
+  </article>`;
+}
+document.addEventListener('click',e=>{
+  document.querySelectorAll('.overflow[open]').forEach(d=>{
+    if(!d.querySelector('summary').contains(e.target))d.open=false;
+  });
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const d=document.querySelector('.overflow[open]');
+  if(d){d.open=false;d.querySelector('summary').focus();}
+});
+async function copyLink(link,button){
+  try{await navigator.clipboard.writeText(link.shortUrl);}
+  catch{
+    open('复制短链接',`<input id="manual-copy" readonly value="${esc(link.shortUrl)}">`,async()=>{},'完成');
+    form.querySelector('#manual-copy').select();
+    return;
+  }
+  button.innerHTML=glyph('done')+'已复制';
+  button.classList.add('copied');
+  clearTimeout(button.resetTimer);
+  button.resetTimer=setTimeout(()=>{
+    button.innerHTML=glyph('copy')+'复制';
+    button.classList.remove('copied');
+  },1800);
+}
+function linkEditor(link=null){open(link?'编辑短链接':'创建短链接',(link?`<div class="editing">${glyph('brand')}${esc(link.shortUrl)}</div>`:'')+field('链接名称','name',link?.name??'','text',true)+field('目标网址','targetUrl',link?.targetUrl??'','url',true)+`<label>分组<select name="groupId">${options(state.groups,link?.groupId??state.group)}</select></label>`+field('过期时间，留空表示永久','expireAt',link?.expireAt?new Date(new Date(link.expireAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local')+`<label>备注<textarea name="remark" maxlength="500">${esc(link?.remark)}</textarea></label>`,async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;await send('/api/links'+(link?'/'+link.id:''),link?'PATCH':'POST',p);toast(link?'链接已更新':'短链接已创建');await loadGroups();await renderLinks();},link?'保存修改':'创建链接');}
+async function renderLinks(){const host=document.querySelector('#content');const p=new URLSearchParams({groupId:state.group??'',keyword:state.keyword,status:state.status,page:state.page,pageSize:20});const data=await api('/api/links?'+p);if(!host?.isConnected)return;if(state.page>1&&!data.records.length){state.page=Math.max(1,Math.ceil(data.total/20));return renderLinks();}state.links=data.records;state.total=data.total;document.querySelector('#content').innerHTML=`<div class="links-layout"><aside class="panel groups"><div class="row"><b>我的分组</b><button id="add-group" class="btn-link" aria-label="新建分组">＋</button></div>${state.groups.map(g=>`<div class="group ${String(g.id)===String(state.group)?'active':''}" data-group="${g.id}" draggable="${!g.isDefault}"><button class="select-group">${glyph('folder')}${esc(g.name)}</button><small>${g.linkCount}</small><button class="edit-group" title="管理分组">⋯</button></div>`).join('')}</aside><div class="panel"><div class="toolbar"><label class="find">${glyph("search")}<input type="search" aria-label="搜索短链接" id="search" placeholder="搜索名称、网址或短码" value="${esc(state.keyword)}"></label><select aria-label="链接状态" id="filter"><option value="">全部状态</option>${['ACTIVE','DISABLED','EXPIRED','DELETED'].map(s=>`<option value="${s}" ${s===state.status?'selected':''}>${statusNames[s]}</option>`).join('')}</select><button id="batch-create">批量创建</button><button id="create" class="primary">＋ 创建链接</button></div><div id="selection" class="selection" ${state.selected.size?'':'hidden'}>已选 <span id="selected-count">${state.selected.size}</span> 条 <button data-batch="move">移动</button> <button data-batch="enable">启用</button> <button data-batch="disable">停用</button> <button data-batch="delete" class="danger">删除</button> <button id="compare">对比</button></div>${data.records.length?`
+  <div class="list-head"><label><input type="checkbox" id="select-all">全选本页</label><span>共 ${data.total} 条</span></div>
+  ${data.records.map(linkRow).join('')}`:`
+  <div class="empty">${glyph('brand')}<strong>${state.keyword||state.status?'没有符合条件的链接':'此分组暂无链接'}</strong>
+  <button id="empty-action">${state.keyword||state.status?'清除筛选':'创建短链接'}</button></div>`}
+  ${data.total>20||state.page>1?`<div class="pager"><button id="prev" ${state.page===1?'disabled':''}>上一页</button><span>${state.page} / ${Math.max(1,Math.ceil(data.total/20))}</span><button id="next" ${state.page*20>=data.total?'disabled':''}>下一页</button></div>`:''}</div></div>`;
+ document.querySelectorAll('[data-group]').forEach(el=>{el.querySelector('.select-group').onclick=()=>{state.group=el.dataset.group;state.page=1;state.selected.clear();renderLinks().catch(e=>toast(e.message));};el.querySelector('.edit-group').onclick=()=>groupEditor(el.dataset.group);el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.group);el.ondragover=e=>e.preventDefault();el.ondrop=async e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain'),to=el.dataset.group;const ids=state.groups.filter(g=>!g.isDefault).map(g=>String(g.id));if(!ids.includes(from)||!ids.includes(to))return;ids.splice(ids.indexOf(from),1);ids.splice(ids.indexOf(to),0,from);try{await send('/api/groups/order','PUT',{groupIds:ids});await loadGroups();await renderLinks();}catch(err){toast(err.message);await loadGroups();await renderLinks();}};});
+ on('empty-action','click',()=>{
+   if(!state.keyword&&!state.status)return linkEditor();
+   state.keyword=state.status='';state.page=1;return renderLinks();
+ });
+ on('add-group','click',()=>open('新建分组',field('分组名称','name','','text',true),async f=>{await send('/api/groups','POST',{name:f.get('name')});await loadGroups();await renderLinks();}));on('create','click',()=>linkEditor());on('search','keydown',async e=>{if(e.key==='Enter'&&!e.isComposing){state.keyword=e.target.value;state.page=1;await renderLinks();}});on('search','input',e=>{if(!e.target.value&&state.keyword){state.keyword='';state.page=1;return renderLinks();}});on('filter','change',async e=>{state.status=e.target.value;state.page=1;await renderLinks();});on('prev','click',async()=>{state.page--;await renderLinks();});on('next','click',async()=>{state.page++;await renderLinks();});
+ const selectUpdate=()=>{
+   const all=document.querySelector('#select-all');
+   if(all){
+     const count=document.querySelectorAll('[data-select]:checked').length;
+     all.checked=count===data.records.length;
+     all.indeterminate=count>0&&!all.checked;
+   }
+   document.querySelector('#selection').hidden=!state.selected.size;document.querySelector('#selected-count').textContent=state.selected.size;};selectUpdate();document.querySelectorAll('[data-select]').forEach(b=>b.onchange=()=>{b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);selectUpdate();});on('select-all','change',e=>{document.querySelectorAll('[data-select]').forEach(b=>{b.checked=e.target.checked;b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);});selectUpdate();});
+ for(const [attribute,action]of Object.entries({copy:copyLink,edit:l=>linkEditor(l),stats:async l=>{state.chosen=l;resetScroll();state.tab='analytics';state.scopeType='LINK';state.scopeId=l.id;state.range='LAST_7_DAYS';delete state.startDate;delete state.endDate;await render();},status:async l=>{await send('/api/links/'+l.id+'/status','PATCH',{status:l.status==='DISABLED'?1:0});await renderLinks();},delete:async l=>{open('删除短链接',`<p>${esc(l.name)}</p><p>删除后无法恢复，历史统计会保留。</p>`,async()=>{await send('/api/links/'+l.id,'DELETE',{});await loadGroups();state.selected.delete(String(l.id));await renderLinks();},'确认删除');form.querySelector('#submit').className='danger';}})){document.querySelectorAll(`[data-${attribute}]`).forEach(b=>b.onclick=async()=>{try{await action(state.links.find(l=>String(l.id)===b.dataset[attribute]),b);}catch(e){toast(e.message);}});}
  document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=async()=>{try{const op=b.dataset.batch;if(op==='move'){open('移动链接',`<label>目标分组<select name="groupId">${options(state.groups,state.group)}</select></label>`,async f=>{await send('/api/links/batch/move','POST',{linkIds:[...state.selected],groupId:f.get('groupId')});state.selected.clear();await loadGroups();await renderLinks();});return;}if(op==='delete'&&!confirm('永久删除选中的链接？'))return;await send('/api/links/batch/'+(op==='delete'?'delete':'status'),'POST',{linkIds:[...state.selected],status:op==='enable'?1:0});state.selected.clear();await loadGroups();await renderLinks();}catch(e){toast(e.message);}});
  on('compare','click',async()=>{const result=await send('/api/analytics/compare','POST',{linkIds:[...state.selected],range:state.range});open('渠道对比',`<table><tr><th>链接</th><th>PV</th><th>UV</th></tr>${result.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.overview.pv}</td><td>${r.overview.uv}</td></tr>`).join('')}</table><p class="note">最近7天，各渠道分别去重，UV不可累加。</p>`,async()=>{},'关闭');});
  on('batch-create','click',()=>open('批量创建链接',`<p class="note">每行一条，使用制表符分隔名称和网址。最多100条，全部成功或全部回滚。</p><label>链接列表<textarea name="items" required placeholder="博客&#9;https://example.com"></textarea></label>`,async f=>{const items=f.get('items').trim().split('\n').map(line=>{const [name,targetUrl]=line.split('\t');return {name,targetUrl,groupId:state.group};});await send('/api/links/batch','POST',{items});await loadGroups();await renderLinks();toast(`已创建${items.length}条链接`);},'批量创建'));
@@ -185,7 +253,7 @@ async function renderAnalytics(){
  const apply=async()=>{state.scopeType=document.querySelector('#scope-type').value;state.scopeId=document.querySelector('#scope-id').value;state.range=document.querySelector('#range').value;delete state.startDate;delete state.endDate;if(state.range==='CUSTOM'){state.startDate=document.querySelector('#start')?.value||businessToday();state.endDate=document.querySelector('#end')?.value||state.startDate;}await renderAnalytics();};on('scope-type','change',async e=>{delete state.startDate;delete state.endDate;state.range='LAST_7_DAYS';state.scopeType=e.target.value;state.scopeId=state.scopeType==='GROUP'?state.group:state.links[0]?.id??state.chosen?.id;if(!state.scopeId){e.target.value='GROUP';state.scopeType='GROUP';state.scopeId=state.group;chooseLink();return;}await renderAnalytics();});on('range','change',apply);on('scope-id','change',apply);on('refresh','click',apply);on('dimension','change',async e=>{const data=await api('/api/analytics/distribution?'+new URLSearchParams({...scopeParams(),dimensionType:e.target.value}));document.querySelector('#dimension-chart').innerHTML=bars(data.items);});
  for(const [id,type]of [['export-stats','STATISTICS'],['export-logs','ACCESS_LOGS']])on(id,'click',async()=>{await send('/api/exports','POST',{...scopeParams(),exportType:type});toast('已提交导出任务');if(state.tab==='exports')await renderExports();});let cursor=logs.nextCursor;on('more-logs','click',async e=>{const btn=e.target;btn.disabled=true;try{const next=await api('/api/analytics/logs?'+new URLSearchParams({...scopeParams(),cursor}));if(!btn.isConnected)return;document.querySelector('#logs-body').insertAdjacentHTML('beforeend',logRows(next.records));cursor=next.nextCursor;btn.disabled=!next.hasMore;}catch(err){btn.disabled=false;throw err;}});}
 function logRows(rows){return rows.map(r=>`<tr><td>${date(r.accessTime)}</td><td>${esc(r.browser)}</td><td>${esc(r.device)}</td><td>${esc(r.sourceDomain)}</td></tr>`).join('');}
-let exportTimer,exportPage=1;async function renderExports(){clearTimeout(exportTimer);const host=document.querySelector('#content'),page=exportPage;const data=await api('/api/exports?page='+page+'&pageSize=20');if(!host?.isConnected||page!==exportPage)return;document.querySelector('#content').innerHTML=`<div class="panel"><div class="toolbar"><h2>${glyph("exports")} 导出任务</h2><button id="refresh-exports">刷新任务</button><span class="note">每人同时1个任务 · XLSX · 文件完成后保留24小时</span></div><div class="table-wrap"><table><tr><th>任务</th><th>状态</th><th>已处理行数</th><th>创建时间</th><th>文件有效期</th><th>操作</th></tr>${data.records.map(r=>`<tr><td>#${r.id}<div class="note">${r.exportType==='ACCESS_LOGS'?'访问明细':'统计报表'}</div></td><td><span class="tag">${statusNames[r.status]??r.status}</span>${r.errorMessage?`<div class="note">${esc(r.errorMessage)}</div>`:''}</td><td>${r.exportedRows}</td><td>${date(r.createdAt)}</td><td>${r.expireAt?date(r.expireAt):'—'}</td><td>${r.status==='SUCCESS'?`<a href="/api/exports/${r.id}/download">下载 XLSX ↓</a>`:'—'}</td></tr>`).join('')}</table></div>${!data.records.length?'<div class="empty"><strong>还没有导出任务</strong>前往数据洞察页面发起导出。</div>':''}<div class="toolbar"><button id="export-prev" ${page<=1?'disabled':''}>上一页</button><span>第 ${page} 页 · 共 ${data.total} 条</span><button id="export-next" ${page*20>=data.total?'disabled':''}>下一页</button></div></div>`;on('export-prev','click',()=>{exportPage--;return renderExports()});on('export-next','click',()=>{exportPage++;return renderExports()});on('refresh-exports','click',renderExports);if(data.records.some(r=>['RUNNING','PENDING'].includes(r.status)))exportTimer=setTimeout(()=>{if(state.tab==='exports')renderExports().catch(e=>toast(e.message));},4000);}
+let exportTimer,exportPage=1;async function renderExports(){clearTimeout(exportTimer);const host=document.querySelector('#content'),page=exportPage;const data=await api('/api/exports?page='+page+'&pageSize=20');if(!host?.isConnected||page!==exportPage)return;document.querySelector('#content').innerHTML=`<div class="panel"><div class="toolbar"><h2>${glyph("exports")} 导出任务</h2><button id="refresh-exports">刷新任务</button><span class="note">每人同时1个任务 · XLSX · 文件完成后保留24小时</span></div><div class="table-wrap"><table><tr><th>任务</th><th>状态</th><th>已处理行数</th><th>创建时间</th><th>文件有效期</th><th>操作</th></tr>${data.records.map(r=>`<tr><td>#${r.id}<div class="note">${r.exportType==='ACCESS_LOGS'?'访问明细':'统计报表'}</div></td><td><span class="tag">${statusNames[r.status]??r.status}</span>${r.errorMessage?`<div class="note">${esc(r.errorMessage)}</div>`:''}</td><td>${r.exportedRows}</td><td>${date(r.createdAt)}</td><td>${r.expireAt?date(r.expireAt):'—'}</td><td>${r.status==='SUCCESS'?`<a href="/api/exports/${r.id}/download">下载 XLSX</a>`:'—'}</td></tr>`).join('')}</table></div>${!data.records.length?'<div class="empty"><strong>还没有导出任务</strong>前往数据洞察页面发起导出。</div>':''}<div class="toolbar"><button id="export-prev" ${page<=1?'disabled':''}>上一页</button><span>第 ${page} 页 · 共 ${data.total} 条</span><button id="export-next" ${page*20>=data.total?'disabled':''}>下一页</button></div></div>`;on('export-prev','click',()=>{exportPage--;return renderExports()});on('export-next','click',()=>{exportPage++;return renderExports()});on('refresh-exports','click',renderExports);if(data.records.some(r=>['RUNNING','PENDING'].includes(r.status)))exportTimer=setTimeout(()=>{if(state.tab==='exports')renderExports().catch(e=>toast(e.message));},4000);}
 async function renderKeys(){const host=document.querySelector('#content'),data=await api('/api/api-keys');if(!host?.isConnected)return;document.querySelector('#content').innerHTML=`<div class="panel"><div class="toolbar"><h2>${glyph("keys")} API Keys</h2><button id="create-key" class="primary">＋ 创建 API Key</button></div><p class="note">最多20个有效 Key。明文仅在创建时显示一次，请妥善保存。退出 Web 登录不会撤销 Key。</p><div class="table-wrap"><table><tr><th>名称 / Key 前缀</th><th>权限</th><th>状态</th><th>到期时间</th><th>操作</th></tr>${data.records.map(k=>`<tr><td>${esc(k.name)}<div class="note">${esc(k.keyPrefix)}••••</div></td><td>${k.permission==='READ_WRITE'?'读写':'只读'}</td><td><span class="tag">${statusNames[k.effectiveStatus]??k.effectiveStatus}</span></td><td>${date(k.expireAt)}</td><td>${k.effectiveStatus==='ACTIVE'?`<button class="danger" data-revoke="${k.id}">撤销</button>`:'—'}</td></tr>`).join('')}</table></div></div><div class="panel"><h2>连接你的 Agent</h2><p>MCP 服务地址 <code>https://jobb.lol/mcp</code></p><p class="note">支持 Stateless Streamable HTTP 与手动 Bearer Key 配置，开放17个业务工具。文件下载需要登录 Web。</p><h3>Claude Code</h3><pre>claude mcp add --transport http jobb https://jobb.lol/mcp \
   --header "Authorization: Bearer YOUR_API_KEY"</pre><h3>Codex</h3><pre>[mcp_servers.jobb]
 url = "https://jobb.lol/mcp"
@@ -220,7 +288,7 @@ function home(){
     <main>
       <section class="showcase">
         <h1>短链接，<span>无限可能。</span></h1>
-        <div class="choices"><a class="cta" href="#workspace">进入工作台 ${glyph('arrow')}</a><a href="#product">探索功能 ↓</a></div>
+        <div class="choices"><a class="cta" href="#workspace">进入工作台</a><a href="#product">探索功能</a></div>
         ${ribbon()}
       </section>
       <section id="product" class="feature">
@@ -234,10 +302,17 @@ function home(){
         <div class="pulse" aria-hidden="true">${[12,21,16,25,38,41,34,29,43,62,52,46,54,69,82,71,63,58,74,89,100].map((h,i)=>`<i style="height:${h}%;animation-delay:${i*45}ms"></i>`).join('')}</div>
       </section>
       <section class="feature" id="connect"><h2>接入你的工作流。</h2>
-        <p>API Key　＋　MCP</p><a class="cta" href="#workspace">进入工作台 ${glyph('arrow')}</a>
+        <div class="integrations">
+          <article>${glyph("keys")}<h3>REST API</h3><p>用 API 密钥管理短链接</p>
+            <div class="terminal"><code><b>GET</b> /api/links</code><code><b>POST</b> /api/links</code></div>
+          </article>
+          <article>${glyph("nodes")}<h3>MCP</h3><p>在 AI 助手中查询访问趋势</p>
+            <div class="network"><span>Codex</span><i></i>${glyph("brand")}<i></i><span>Claude Code</span></div>
+          </article>
+        </div><a class="cta" href="#workspace">进入工作台</a>
       </section>
     </main>
-    <footer><a href="#home">${logo}</a><a href="#home">回到顶部 ↑</a></footer>
+    <footer><a href="#home">${logo}</a><a href="#home">回到顶部</a></footer>
   </div>`;
   const examples=[
     ['example.com/collection/summer?source=poster','jobb.lol/Summer26'],
@@ -248,7 +323,7 @@ function home(){
   buttons.forEach((b,i)=>b.onclick=()=>{
     buttons.forEach(el=>el.setAttribute('aria-pressed',el===b));
     document.querySelector('#preview').innerHTML=examples[i].map((v,j)=>
-      `<div>${glyph(i===1?'exports':'brand')}${v}${!i&&!j?' ↓':''}</div>`).join('');
+      `<div>${glyph(i===1?'exports':'brand')}${v}</div>`).join('');
   });
   buttons[0].click();
   trackSections();
