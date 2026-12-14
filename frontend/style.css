@@ -300,3 +300,55 @@ html{scroll-padding-top:115px}
 .metric small{display:block;font-size:14px}
 .chart{height:auto}
 }
+
+/* 分区之间共享连续背景 */
+.site main{background:linear-gradient(#fff,#f3f5ff 30%,#fafaff 48%,#eff2ff 80%,white)}
+.site .showcase{background:radial-gradient(ellipse at 50% 70%,#ddd8ff,transparent 62%)}
+.site .night{background:none;color:inherit;position:relative;isolation:isolate;padding-block:clamp(100px,12vw,180px)}
+.night:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 56%,#c9c4ff,transparent 68%),radial-gradient(ellipse at 85% 54%,#bce6ff,transparent 55%);mask-image:linear-gradient(transparent,#000 32% 68%,transparent)}
+.site .pulse i{background:linear-gradient(#4634d4,#827bfb 56%,#90bafc33);box-shadow:0 -6px 24px #6b61e32b}
+.site #connect{background:radial-gradient(ellipse closest-side,#eee8ff,transparent)}
+.site .mast{border:none;box-shadow:0 4px 30px #22225108;background:#ffffffda}
+.site nav{position:relative}
+.site nav a{padding:9px 5px;transition:color .2s,transform .2s}
+.site nav a:active{transform:scale(.93)}
+.site nav a[aria-current]{color:#4b3ad9}
+.site nav:before{content:"";position:absolute;left:var(--left,0);width:var(--width,0);top:0;bottom:0;border-radius:28px;background:#eeecff;z-index:-1;opacity:0;transition:left .46s cubic-bezier(.2,.8,.2,1),width .35s,opacity .22s}
+.site nav:has([aria-current]):before{opacity:1}
+.feature:focus{outline:none}
+.switches button{transition:background .28s,color .28s,transform .2s}
+#preview>div{animation:arrive .45s cubic-bezier(.18,.78,.24,1) both}
+#preview>div:nth-child(2){animation-delay:.07s}
+#preview>div:nth-child(3){animation-delay:.14s}
+@keyframes arrive{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.account summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);transition:transform .22s;margin:0 5px 4px}
+.account[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
+.account div{z-index:3;animation:arrive .22s both}
+.toolbar:has(#range){background:#ffffffbd;border:1px solid white;box-shadow:0 8px 28px #32317008;border-radius:22px;padding:12px;gap:10px}
+.toolbar :is(input,button,select),dialog :is(input,textarea,select){min-height:46px;border-radius:13px}
+select{appearance:none;cursor:pointer;min-width:118px;padding:11px 42px 11px 15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%23666199' fill='none' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;border:1px solid #dfe1ee;border-radius:13px;box-shadow:0 2px 4px #23245105;transition:border-color .2s,box-shadow .2s,background-color .2s}
+select:hover{border-color:#aaa2ee;background-color:#fafaff}
+select:focus,#scope-id:focus{outline:none;border-color:#7968ea;box-shadow:0 0 0 4px #6554ee1a}
+.toolbar select{max-width:min(100%,320px)}
+#scope-id{min-width:160px}
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select{background-image:none;align-items:center;gap:12px;padding-right:16px}
+  select::picker-icon{content:"";width:8px;height:8px;flex:none;border:solid #656286;border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px;transition:rotate .24s,translate .24s}
+  select:open::picker-icon{rotate:225deg;translate:0 2px;border-color:#5544e4}
+  select::picker(select){margin-block:7px;padding:6px;min-width:min(170px,90vw);max-width:90vw;max-height:min(350px,50vh);background:#fff;border:1px solid #e8e7f5;border-radius:17px;box-shadow:0 16px 48px #17164124,0 2px 6px #17164108;overscroll-behavior:contain}
+  select:open::picker(select){animation:arrive .21s ease-out both}
+  option{padding:11px 13px;border-radius:11px;min-height:42px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;transition:background .15s}
+  option:checked{background:#efedff;color:#4f40c9;font-weight:600}
+  option:is(:hover,:focus-visible){background:#e5e3fa;outline:none}
+  option::checkmark{order:1;margin-left:auto;color:#5444e0}
+}
+@media(max-width:750px){
+  .toolbar:has(#range){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .toolbar:has(#range)>*{min-width:0!important;width:100%;max-width:none}
+  #range{grid-column:1/-1}
+  .toolbar select{font-size:15px}
+  .site nav{gap:0}
+  .site nav a{font-size:15px}
+  .studio .account div{z-index:6}
+}

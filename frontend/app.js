@@ -96,7 +96,7 @@ function shell(){
   app.innerHTML=`<div class="studio">
     <header class="mast"><a href="#home" aria-label="官网">${logo}</a>
       <nav>${Object.entries(tabs).map(([id,label])=>`<button data-tab="${id}" aria-pressed="${state.tab===id}">${glyph(id)}${label}</button>`).join('')}</nav>
-      <details class="account"><summary>${portrait}${state.user.avatarUrl?`<img src="${esc(state.user.avatarUrl)}" alt="" referrerpolicy="no-referrer">`:''}${esc(state.user.nickname||'管理员')} ﹀</summary>
+      <details class="account"><summary>${portrait}${state.user.avatarUrl?`<img src="${esc(state.user.avatarUrl)}" alt="" referrerpolicy="no-referrer">`:''}${esc(state.user.nickname||'管理员')}</summary>
         <div><a href="#home">返回官网</a><button id="password">修改密码</button><button id="logout">退出登录</button></div>
       </details>
     </header>
@@ -108,7 +108,7 @@ function shell(){
 async function render(){if(location.hash!=='#workspace')return;shell();const host=document.querySelector('#content');try{await ({links:renderLinks,analytics:renderAnalytics,exports:renderExports,keys:renderKeys}[state.tab])();}catch(e){if(!host.isConnected)return;document.querySelector('#content').innerHTML=`<div class="panel error">${esc(e.message)} <button id="retry">重试</button></div>`;on('retry','click',render);}}
 function groupEditor(id){const g=state.groups.find(g=>g.id===id);open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除此分组？所有链接及已删除链接将迁移到默认分组，历史统计保留。')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}
 function linkEditor(link=null){open(link?'编辑短链接':'创建短链接',field('链接名称','name',link?.name??'','text',true)+field('目标网址','targetUrl',link?.targetUrl??'','url',true)+`<label>分组<select name="groupId">${options(state.groups,link?.groupId??state.group)}</select></label>`+field('过期时间，留空表示永久','expireAt',link?.expireAt?new Date(new Date(link.expireAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local')+`<label>备注<textarea name="remark" maxlength="500">${esc(link?.remark)}</textarea></label>`,async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;await send('/api/links'+(link?'/'+link.id:''),link?'PATCH':'POST',p);toast(link?'链接已更新':'短链接已创建');await loadGroups();await renderLinks();},link?'保存修改':'创建链接');}
-async function renderLinks(){const host=document.querySelector('#content');const p=new URLSearchParams({groupId:state.group??'',keyword:state.keyword,status:state.status,page:state.page,pageSize:20});const data=await api('/api/links?'+p);if(!host?.isConnected)return;state.links=data.records;state.total=data.total;document.querySelector('#content').innerHTML=`<div class="links-layout"><aside class="panel groups"><div class="row"><b>我的分组</b><button id="add-group" class="btn-link">＋</button></div>${state.groups.map(g=>`<div class="group ${g.id===state.group?'active':''}" data-group="${g.id}" draggable="${!g.isDefault}"><button class="select-group">${esc(g.name)} ${g.isDefault?'⌂':''}</button><small>${g.linkCount}</small><button class="edit-group" title="管理分组">⋯</button></div>`).join('')}</aside><div class="panel"><div class="toolbar"><input id="search" placeholder="搜索名称、网址或短码" value="${esc(state.keyword)}"><select id="filter"><option value="">全部状态</option>${['ACTIVE','DISABLED','EXPIRED','DELETED'].map(s=>`<option value="${s}" ${s===state.status?'selected':''}>${statusNames[s]}</option>`).join('')}</select><button id="batch-create">批量创建</button><button id="create" class="primary">＋ 创建链接</button></div><div id="selection" class="selection" ${state.selected.size?'':'hidden'}>已选 <span id="selected-count">${state.selected.size}</span> 条 <button data-batch="move">移动</button> <button data-batch="enable">启用</button> <button data-batch="disable">停用</button> <button data-batch="delete" class="danger">删除</button> <button id="compare">对比</button></div>${data.records.length?`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="select-all" aria-label="选择全部"></th><th>链接 / 目标</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>${data.records.map(l=>`<tr><td><input type="checkbox" data-select="${l.id}" ${state.selected.has(l.id)?'checked':''} aria-label="选择${esc(l.name)}"></td><td><div class="name">${esc(l.name)}</div><a href="${esc(l.shortUrl)}" target="_blank" rel="noopener noreferrer">${esc(l.shortUrl.replace('https://',''))} ↗</a><div class="url" title="${esc(l.targetUrl)}">${esc(l.targetUrl)}</div></td><td><span class="tag ${l.status.toLowerCase()}">${statusNames[l.status]}</span></td><td><small>${date(l.createdAt)}</small></td><td><div class="actions"><button data-copy="${l.id}">复制</button><button data-stats="${l.id}">统计</button>${l.status!=='DELETED'?`<button data-edit="${l.id}">编辑</button><button data-status="${l.id}">${l.status==='DISABLED'?'启用':'停用'}</button><button data-delete="${l.id}" class="danger">删除</button>`:''}</div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><strong>让第一个链接开始连接</strong>创建短链接，分享你的内容，并在这里观察访问。</div>'}<div class="pager"><small>共 ${data.total} 条</small><button id="prev" ${state.page===1?'disabled':''}>上一页</button><span>${state.page}</span><button id="next" ${state.page*20>=data.total?'disabled':''}>下一页</button></div></div></div>`;
+async function renderLinks(){const host=document.querySelector('#content');const p=new URLSearchParams({groupId:state.group??'',keyword:state.keyword,status:state.status,page:state.page,pageSize:20});const data=await api('/api/links?'+p);if(!host?.isConnected)return;state.links=data.records;state.total=data.total;document.querySelector('#content').innerHTML=`<div class="links-layout"><aside class="panel groups"><div class="row"><b>我的分组</b><button id="add-group" class="btn-link">＋</button></div>${state.groups.map(g=>`<div class="group ${g.id===state.group?'active':''}" data-group="${g.id}" draggable="${!g.isDefault}"><button class="select-group">${esc(g.name)} ${g.isDefault?'⌂':''}</button><small>${g.linkCount}</small><button class="edit-group" title="管理分组">⋯</button></div>`).join('')}</aside><div class="panel"><div class="toolbar"><input id="search" placeholder="搜索名称、网址或短码" value="${esc(state.keyword)}"><select aria-label="链接状态" id="filter"><option value="">全部状态</option>${['ACTIVE','DISABLED','EXPIRED','DELETED'].map(s=>`<option value="${s}" ${s===state.status?'selected':''}>${statusNames[s]}</option>`).join('')}</select><button id="batch-create">批量创建</button><button id="create" class="primary">＋ 创建链接</button></div><div id="selection" class="selection" ${state.selected.size?'':'hidden'}>已选 <span id="selected-count">${state.selected.size}</span> 条 <button data-batch="move">移动</button> <button data-batch="enable">启用</button> <button data-batch="disable">停用</button> <button data-batch="delete" class="danger">删除</button> <button id="compare">对比</button></div>${data.records.length?`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="select-all" aria-label="选择全部"></th><th>链接 / 目标</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>${data.records.map(l=>`<tr><td><input type="checkbox" data-select="${l.id}" ${state.selected.has(l.id)?'checked':''} aria-label="选择${esc(l.name)}"></td><td><div class="name">${esc(l.name)}</div><a href="${esc(l.shortUrl)}" target="_blank" rel="noopener noreferrer">${esc(l.shortUrl.replace('https://',''))} ↗</a><div class="url" title="${esc(l.targetUrl)}">${esc(l.targetUrl)}</div></td><td><span class="tag ${l.status.toLowerCase()}">${statusNames[l.status]}</span></td><td><small>${date(l.createdAt)}</small></td><td><div class="actions"><button data-copy="${l.id}">复制</button><button data-stats="${l.id}">统计</button>${l.status!=='DELETED'?`<button data-edit="${l.id}">编辑</button><button data-status="${l.id}">${l.status==='DISABLED'?'启用':'停用'}</button><button data-delete="${l.id}" class="danger">删除</button>`:''}</div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><strong>让第一个链接开始连接</strong>创建短链接，分享你的内容，并在这里观察访问。</div>'}<div class="pager"><small>共 ${data.total} 条</small><button id="prev" ${state.page===1?'disabled':''}>上一页</button><span>${state.page}</span><button id="next" ${state.page*20>=data.total?'disabled':''}>下一页</button></div></div></div>`;
  document.querySelectorAll('[data-group]').forEach(el=>{el.querySelector('.select-group').onclick=()=>{state.group=el.dataset.group;state.page=1;state.selected.clear();renderLinks().catch(e=>toast(e.message));};el.querySelector('.edit-group').onclick=()=>groupEditor(el.dataset.group);el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.group);el.ondragover=e=>e.preventDefault();el.ondrop=async e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain'),to=el.dataset.group;const ids=state.groups.filter(g=>!g.isDefault).map(g=>g.id);if(!ids.includes(from)||!ids.includes(to))return;ids.splice(ids.indexOf(from),1);ids.splice(ids.indexOf(to),0,from);try{await send('/api/groups/order','PUT',{groupIds:ids});await loadGroups();await renderLinks();}catch(err){toast(err.message);await loadGroups();await renderLinks();}};});
  on('add-group','click',()=>open('新建分组',field('分组名称','name','','text',true),async f=>{await send('/api/groups','POST',{name:f.get('name')});await loadGroups();await renderLinks();}));on('create','click',()=>linkEditor());on('search','keydown',async e=>{if(e.key==='Enter'){state.keyword=e.target.value;state.page=1;await renderLinks();}});on('filter','change',async e=>{state.status=e.target.value;state.page=1;await renderLinks();});on('prev','click',async()=>{state.page--;await renderLinks();});on('next','click',async()=>{state.page++;await renderLinks();});
  const selectUpdate=()=>{document.querySelector('#selection').hidden=!state.selected.size;document.querySelector('#selected-count').textContent=state.selected.size;};document.querySelectorAll('[data-select]').forEach(b=>b.onchange=()=>{b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);selectUpdate();});on('select-all','change',e=>{document.querySelectorAll('[data-select]').forEach(b=>{b.checked=e.target.checked;b.checked?state.selected.add(b.dataset.select):state.selected.delete(b.dataset.select);});selectUpdate();});
@@ -120,7 +120,7 @@ async function renderLinks(){const host=document.querySelector('#content');const
 function scopeParams(){const p={scopeType:state.scopeType,scopeId:state.scopeId||state.group,range:state.range};if(state.range==='CUSTOM'){p.startDate=state.startDate;p.endDate=state.endDate;}return p;}
 function chart(rows){if(!rows.length)return '<div class="empty">暂无访问数据</div>';const max=Math.max(1,...rows.map(r=>Number(r.pv))),width=700,height=200;let points=rows.map((r,i)=>`${20+i*(width-40)/Math.max(1,rows.length-1)},${height-15-Number(r.pv)/max*(height-35)}`);return `<svg class="chart" viewBox="0 0 ${width} ${height+30}" role="img" aria-label="访问趋势"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#807aff" stop-opacity=".45"/><stop offset="1" stop-color="#807aff" stop-opacity="0"/></linearGradient></defs>${[20,75,130,185].map(y=>`<line x1="20" x2="680" y1="${y}" y2="${y}" stroke="#e6e6ef" stroke-dasharray="5 5"/>`).join("")}<path class="area" d="M20,${height} L${points.join(' L')} L${width-20},${height} Z"/><path d="M${points.join(' L')}"/>${points.map((pt,i)=>`<circle cx="${pt.split(',')[0]}" cy="${pt.split(',')[1]}" r="4"><title>${esc(rows[i].bucket)} · ${Number(rows[i].pv)} PV</title></circle>`).join('')}<text x="20" y="225" fill="#7b8d7f" font-size="12">${esc(rows[0].bucket)}</text><text x="680" y="225" text-anchor="end" fill="#7b8d7f" font-size="12">${esc(rows.at(-1).bucket)}</text></svg>`;}
 function bars(items){const max=Math.max(1,...items.map(x=>Number(x.pv)));return items.length?items.map(r=>`<div class="bar-row"><span title="${esc(r.value)}">${esc(String(r.value).slice(0,15))}</span><span class="bar"><i style="width:${Number(r.pv)/max*100}%"></i></span><b>${r.pv}</b></div>`).join(''):'<div class="empty">暂无数据</div>';}
-async function renderAnalytics(){const host=document.querySelector('#content');const scope=scopeParams(),p=new URLSearchParams(scope),[report,logs]=await Promise.all([api('/api/analytics/report?'+p),api('/api/analytics/logs?'+p)]);if(!host?.isConnected)return;const o=report.overview;document.querySelector('#content').innerHTML=`<div class="toolbar"><select id="scope-type"><option value="GROUP" ${state.scopeType==='GROUP'?'selected':''}>分组</option><option value="LINK" ${state.scopeType==='LINK'?'selected':''}>短链接</option></select>${state.scopeType==='GROUP'?`<select id="scope-id">${options(state.groups,state.scopeId)}</select>`:`<input id="scope-id" value="${esc(state.scopeId)}" placeholder="链接 ID">`}<select id="range">${Object.entries({TODAY:'今天',YESTERDAY:'昨天',LAST_7_DAYS:'最近7天',LAST_30_DAYS:'最近30天',ALL:'累计',CUSTOM:'自定义'}).map(([v,n])=>`<option value="${v}" ${v===state.range?'selected':''}>${n}</option>`).join('')}</select>${state.range==='CUSTOM'?`<input id="start" type="date" value="${state.startDate??''}"><input id="end" type="date" value="${state.endDate??''}">`:''}<button id="refresh">刷新</button><button id="export-stats" class="primary">导出统计</button></div><p class="note">按当前分组成员统计，迁移会影响历史趋势。业务时区 Asia/Shanghai，跨日、跨链接 UV 精确去重。数据存在消息消费延迟。</p><div class="metrics">${[['PV','有效跳转',o.pv],['UV','浏览器访客',o.uv]].map(([n,d,v])=>`<div class="metric">${glyph(n==="PV"?"analytics":"user")}<span>${n} <small>${d}</small></span><strong>${Number(v).toLocaleString()}</strong></div>`).join('')}</div><div class="charts"><div class="panel"><h2>访问趋势 <small>PV</small></h2>${chart(report.trend)}</div><div class="panel"><h2>浏览器分布</h2>${bars(report.distributions.BROWSER.items)}</div></div><div class="charts"><div class="panel"><h2>设备分布</h2>${bars(report.distributions.DEVICE.items)}</div><div class="panel"><h2>访客关系</h2>${bars([{value:'新访客',pv:report.visitors.newUv},{value:'老访客',pv:report.visitors.returningUv}])}<p class="note">${esc(report.visitors.classificationNote)}。范围内 UV 为浏览器 Cookie 去重。</p></div></div><div class="panel"><div class="toolbar"><h2>多维访问分析</h2><select id="dimension">${['OS','SOURCE','HOUR','WEEKDAY'].map(d=>`<option value="${d}">${({OS:"操作系统",SOURCE:"来源",HOUR:"小时",WEEKDAY:"星期"})[d]}</option>`).join('')}</select></div><div id="dimension-chart">${bars(report.distributions.OS.items)}</div></div><div class="panel"><div class="toolbar"><h2>访问明细</h2><button id="export-logs">导出明细</button></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>浏览器</th><th>设备</th><th>来源</th></tr></thead><tbody id="logs-body">${logRows(logs.records)}</tbody></table></div><button id="more-logs" ${logs.hasMore?'':'disabled'}>加载更多</button></div><p class="note">生成于 ${date(report.generatedAt)}。访问明细保留90天，聚合统计持续保留。</p>`;
+async function renderAnalytics(){const host=document.querySelector('#content');const scope=scopeParams(),p=new URLSearchParams(scope),[report,logs]=await Promise.all([api('/api/analytics/report?'+p),api('/api/analytics/logs?'+p)]);if(!host?.isConnected)return;const o=report.overview;document.querySelector('#content').innerHTML=`<div class="toolbar"><select aria-label="统计范围" id="scope-type"><option value="GROUP" ${state.scopeType==='GROUP'?'selected':''}>分组</option><option value="LINK" ${state.scopeType==='LINK'?'selected':''}>短链接</option></select>${state.scopeType==='GROUP'?`<select aria-label="统计对象" id="scope-id">${options(state.groups,state.scopeId)}</select>`:`<input aria-label="链接 ID" id="scope-id" value="${esc(state.scopeId)}" placeholder="链接 ID">`}<select aria-label="时间范围" id="range">${Object.entries({TODAY:'今天',YESTERDAY:'昨天',LAST_7_DAYS:'最近7天',LAST_30_DAYS:'最近30天',ALL:'累计',CUSTOM:'自定义'}).map(([v,n])=>`<option value="${v}" ${v===state.range?'selected':''}>${n}</option>`).join('')}</select>${state.range==='CUSTOM'?`<input id="start" type="date" value="${state.startDate??''}"><input id="end" type="date" value="${state.endDate??''}">`:''}<button id="refresh">刷新</button><button id="export-stats" class="primary">导出统计</button></div><p class="note">按当前分组成员统计，迁移会影响历史趋势。业务时区 Asia/Shanghai，跨日、跨链接 UV 精确去重。数据存在消息消费延迟。</p><div class="metrics">${[['PV','有效跳转',o.pv],['UV','浏览器访客',o.uv]].map(([n,d,v])=>`<div class="metric">${glyph(n==="PV"?"analytics":"user")}<span>${n} <small>${d}</small></span><strong>${Number(v).toLocaleString()}</strong></div>`).join('')}</div><div class="charts"><div class="panel"><h2>访问趋势 <small>PV</small></h2>${chart(report.trend)}</div><div class="panel"><h2>浏览器分布</h2>${bars(report.distributions.BROWSER.items)}</div></div><div class="charts"><div class="panel"><h2>设备分布</h2>${bars(report.distributions.DEVICE.items)}</div><div class="panel"><h2>访客关系</h2>${bars([{value:'新访客',pv:report.visitors.newUv},{value:'老访客',pv:report.visitors.returningUv}])}<p class="note">${esc(report.visitors.classificationNote)}。范围内 UV 为浏览器 Cookie 去重。</p></div></div><div class="panel"><div class="toolbar"><h2>多维访问分析</h2><select aria-label="分析维度" id="dimension">${['OS','SOURCE','HOUR','WEEKDAY'].map(d=>`<option value="${d}">${({OS:"操作系统",SOURCE:"来源",HOUR:"小时",WEEKDAY:"星期"})[d]}</option>`).join('')}</select></div><div id="dimension-chart">${bars(report.distributions.OS.items)}</div></div><div class="panel"><div class="toolbar"><h2>访问明细</h2><button id="export-logs">导出明细</button></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>浏览器</th><th>设备</th><th>来源</th></tr></thead><tbody id="logs-body">${logRows(logs.records)}</tbody></table></div><button id="more-logs" ${logs.hasMore?'':'disabled'}>加载更多</button></div><p class="note">生成于 ${date(report.generatedAt)}。访问明细保留90天，聚合统计持续保留。</p>`;
  const apply=async()=>{state.scopeType=document.querySelector('#scope-type').value;state.scopeId=document.querySelector('#scope-id').value;state.range=document.querySelector('#range').value;delete state.startDate;delete state.endDate;if(state.range==='CUSTOM'){state.startDate=document.querySelector('#start')?.value||businessToday();state.endDate=document.querySelector('#end')?.value||state.startDate;}await renderAnalytics();};on('scope-type','change',async e=>{delete state.startDate;delete state.endDate;state.range='LAST_7_DAYS';state.scopeType=e.target.value;state.scopeId=state.scopeType==='GROUP'?state.group:state.links[0]?.id;if(!state.scopeId){toast('请先创建短链接');state.scopeType='GROUP';state.scopeId=state.group;}await renderAnalytics();});on('range','change',apply);on('scope-id','change',apply);on('refresh','click',apply);on('dimension','change',async e=>{const data=await api('/api/analytics/distribution?'+new URLSearchParams({...scopeParams(),dimensionType:e.target.value}));document.querySelector('#dimension-chart').innerHTML=bars(data.items);});
  for(const [id,type]of [['export-stats','STATISTICS'],['export-logs','ACCESS_LOGS']])on(id,'click',async()=>{await send('/api/exports','POST',{...scopeParams(),exportType:type});toast('已提交导出任务');if(state.tab==='exports')await renderExports();});let cursor=logs.nextCursor;on('more-logs','click',async e=>{const btn=e.target;btn.disabled=true;try{const next=await api('/api/analytics/logs?'+new URLSearchParams({...scopeParams(),cursor}));if(!btn.isConnected)return;document.querySelector('#logs-body').insertAdjacentHTML('beforeend',logRows(next.records));cursor=next.nextCursor;btn.disabled=!next.hasMore;}catch(err){btn.disabled=false;throw err;}});}
 function logRows(rows){return rows.map(r=>`<tr><td>${date(r.accessTime)}</td><td>${esc(r.browser)}</td><td>${esc(r.device)}</td><td>${esc(r.sourceDomain)}</td></tr>`).join('');}
@@ -190,6 +190,80 @@ function home(){
       `<div>${glyph(i===1?'exports':'brand')}${v}${!i&&!j?' ↓':''}</div>`).join('');
   });
   buttons[0].click();
+  trackSections();
+}
+
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let travel=0;
+function cancelTravel(){
+  if(travel)requestAnimationFrame(trackSections);
+  cancelAnimationFrame(travel);
+  travel=0;
+}
+function highlight(id){
+  const nav=document.querySelector('.site nav');
+  if(!nav)return;
+  nav.querySelectorAll('a').forEach(link=>{
+    if(link.hash==='#'+id){
+      link.setAttribute('aria-current','location');
+      nav.style.setProperty('--left',link.offsetLeft+'px');
+      nav.style.setProperty('--width',link.offsetWidth+'px');
+    }else link.removeAttribute('aria-current');
+  });
+}
+function trackSections(){
+  if(travel||!document.querySelector('.site'))return;
+  const sections=[...document.querySelectorAll('.feature')];
+  const active=sections.filter(el=>el.getBoundingClientRect().top<innerHeight*.47).pop();
+  highlight(scrollY+innerHeight>=document.documentElement.scrollHeight-2?'connect':active?.id);
+}
+function glide(id){
+  cancelTravel();
+  const section=['product','insight','connect'].includes(id)?document.getElementById(id):null;
+  const from=scrollY;
+  const top=section?from+section.getBoundingClientRect().top-document.querySelector('.mast').offsetHeight:0;
+  const distance=Math.min(document.documentElement.scrollHeight-innerHeight,top)-from;
+  const duration=Math.min(1100,500+Math.abs(distance)*.26);
+  const start=performance.now();
+  highlight(id);
+  if(!section&&!distance)return;
+  function frame(now){
+    const t=reducedMotion.matches?1:Math.max(0,Math.min(1,(now-start)/duration));
+    scrollTo({top:from+distance*t*t*(3-2*t),behavior:'instant'});
+    if(t<1){travel=requestAnimationFrame(frame);return;}
+    travel=0;
+    if(!section)return;
+    section.tabIndex=-1;
+    section.focus({preventScroll:true});
+    if(!reducedMotion.matches){
+      [...section.children].forEach((el,i)=>el.animate([
+        {transform:'translateY(16px)',opacity:.68},{transform:'none',opacity:1}
+      ],{duration:460,delay:i*55,easing:'ease-out'}));
+    }
+  }
+  travel=requestAnimationFrame(frame);
+}
+for(const event of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(event,cancelTravel,{passive:true});
+for(const event of ['scroll','resize'])window.addEventListener(event,trackSections,{passive:true});
+document.addEventListener('click',e=>{
+  const account=document.querySelector('.account[open]');
+  if(account&&!account.contains(e.target.closest('summary')))account.open=false;
+  const link=e.target.closest('.site a[href^="#"]');
+  if(!link||link.hash==='#workspace'||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  if(location.hash!==link.hash)history.pushState(null,'',link.hash);
+  glide(link.hash.slice(1));
+});
+document.addEventListener('keydown',e=>{
+  const account=document.querySelector('.account[open]');
+  if(e.key==='Escape'&&account){
+    account.open=false;
+    account.querySelector('summary').focus();
+  }
+});
+function resetScroll(){
+  cancelTravel();
+  scrollTo({top:0,behavior:'instant'});
 }
 
 async function route(){
@@ -198,11 +272,10 @@ async function route(){
   const hash=location.hash.slice(1);
   if(hash!=='workspace'){
     if(!document.querySelector('.site'))home();
-    if(['product','insight','connect'].includes(hash))document.getElementById(hash).scrollIntoView();
-    else scrollTo(0,0);
+    glide(hash);
     return;
   }
-  scrollTo(0,0);
+  resetScroll();
   document.title='JOBB · 工作台';
   try{
     state.user=await api('/api/auth/me');
