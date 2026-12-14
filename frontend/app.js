@@ -11,9 +11,75 @@ function on(id,event,fn){document.getElementById(id)?.addEventListener(event,asy
 function open(title,html,submit,label='保存'){document.querySelector('#modal-body').innerHTML=`<h2>${esc(title)}</h2>${html}<div class="footer"><button type="button" id="cancel">取消</button><button class="primary" id="submit">${label}</button></div>`;document.querySelector('#cancel').onclick=()=>modal.close();form.onsubmit=async e=>{e.preventDefault();const btn=document.querySelector('#submit');btn.disabled=true;try{await submit(new FormData(form));modal.close();}catch(err){toast(err.message);}finally{btn.disabled=false;}};modal.showModal();}
 const field=(label,name,value='',type='text',required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''}></label>`;
 const options=(rows,current)=>rows.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(current)?'selected':''}>${esc(x.name)}</option>`).join('');
-async function login(){app.innerHTML=`<main class="login"><section class="hero"><div class="brand">JOBB<span>↗</span></div><h1>每一次分享<br>都<em>清晰可见。</em></h1><p>短链接管理与访问洞察。</p></section><section class="signin"><form id="login-form"><h2>登录你的链接工作台</h2><p class="muted">管理员账号登录</p><label>账号<input name="username" autocomplete="username" required maxlength="64"></label><label>密码<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" type="submit">登录</button><p id="login-error" class="error" role="alert"></p></form></section></main>`;document.querySelector('#login-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await send('/api/auth/login','POST',Object.fromEntries(new FormData(e.target)));state.user=await api('/api/auth/me');await loadGroups();await render();}catch(err){document.querySelector('#login-error').textContent=err.message;}finally{b.disabled=false;}};}
+const icons={
+  brand:'M9 14l6-6M6 10l-2 2a5 5 0 007 7l3-3M18 14l2-2a5 5 0 00-7-7l-3 3',
+  user:'M16 8a4 4 0 11-8 0 4 4 0 018 0M4 21a8 7 0 0116 0',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 15v2',
+  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 11-6 0 3 3 0 016 0',
+  arrow:'M3 12h17m-7-7 7 7-7 7',
+  analytics:'M4 20v-7m8 7V4m8 16V9',
+  exports:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  keys:'M14 6l6 6-6 6M9 6l-6 6 6 6'
+};
+const glyph=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]||icons.brand}"/></svg>`;
+const logo=`<div class="brand">${glyph('brand')}JOBB</div>`;
+
+function landscape(){
+  const stars=Array.from({length:90},(_,i)=>
+    `<circle cx="${i*137%800}" cy="${i*i*73%510}" r="${i%4*.45+.5}"/>`).join('');
+  return `<svg class="sky" viewBox="0 0 800 1000" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="dusk" x2="0" y2="1">
+        <stop stop-color="#111642"/><stop offset=".38" stop-color="#5148ad"/>
+        <stop offset=".56" stop-color="#ae82db"/><stop offset=".69" stop-color="#ffad99"/>
+        <stop offset=".78" stop-color="#ffdbab"/><stop offset="1" stop-color="#6652bc"/>
+      </linearGradient>
+      <radialGradient id="halo"><stop stop-color="#ffe798"/><stop offset="1" stop-color="#ff9862" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path fill="url(#dusk)" d="M0 0h800v1000H0z"/>
+    <g fill="white" class="stars">${stars}</g>
+    <circle cx="475" cy="702" r="283" fill="url(#halo)"/>
+    <circle cx="475" cy="702" r="86" fill="#fff3cc"/>
+    <path fill="#c07ba3" d="M0 710L132 621 229 686 293 658 428 729 604 664 645 673 800 605V1000H0Z"/>
+    <path fill="#8660ad" d="M0 603L62 633 102 629 277 723 357 706 494 769 691 675 800 662V1000H0Z"/>
+    <path fill="#514293" d="M0 701L105 694 313 792 434 806 574 745 624 742 800 616V1000H0Z"/>
+    <path fill="#302c71" d="M0 710Q170 825 322 820T800 710V1000H0Z"/>
+    <path fill="#191c4c" d="M0 784Q310 935 535 858T800 792V1000H0Z"/>
+    <path fill="#101437" d="M0 856Q370 1000 800 847V1000H0Z"/>
+    <path class="trail" d="M-20 670C310 681 457 506 338 491S287 694 575 450" fill="none" stroke="white" stroke-width="2.5" stroke-dasharray="8 10"/>
+    <g transform="translate(527 385) rotate(-8)">
+      <g class="plane"><path fill="#fff" d="M0 38L159 0 61 62Z"/>
+      <path fill="#847ac7" d="M61 62L159 0 72 108Z"/>
+      <path fill="#554998" d="M72 108L81 70 109 78Z"/>
+      <path fill="#edeaff" d="M79 67L159 0 142 101Z"/></g>
+    </g>
+  </svg>`;
+}
+
+async function login(){
+  app.innerHTML=`<main class="login">
+    <section class="hero">${landscape()}${logo}
+      <h1>短一点，<br>去更远的地方。</h1>
+      <p>管理短链接，追踪每一次访问。</p>
+    </section>
+    <section class="signin"><form id="login-form">
+      <h2>欢迎回来</h2><p class="muted">登录 JOBB 短链接工作台</p>
+      <label for="username">管理员账号</label>
+      <div class="entry">${glyph('user')}<input id="username" name="username" placeholder="请输入账号" autocomplete="username" required maxlength="64"></div>
+      <label for="secret">密码</label>
+      <div class="entry">${glyph('lock')}<input id="secret" name="password" placeholder="请输入密码" type="password" autocomplete="current-password" required>
+      <button id="reveal" type="button" aria-label="显示密码" aria-pressed="false">${glyph('eye')}</button></div>
+      <button class="primary" type="submit">登录工作台 ${glyph('arrow')}</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form></section></main>`;
+  on('reveal','click',()=>{
+    const input=document.querySelector('#secret');
+    input.type=input.type==='password'?'text':'password';
+    document.querySelector('#reveal').setAttribute('aria-pressed',input.type==='text');
+  });
+  document.querySelector('#login-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.primary');b.disabled=true;try{await send('/api/auth/login','POST',Object.fromEntries(new FormData(e.target)));state.user=await api('/api/auth/me');await loadGroups();await render();}catch(err){document.querySelector('#login-error').textContent=err.message;}finally{b.disabled=false;}};}
 async function loadGroups(){state.groups=await api('/api/groups');if(!state.groups.some(g=>g.id===state.group))state.group=state.groups[0]?.id;if(!state.scopeId)state.scopeId=state.group;}
-function shell(){const tabs=[['links','↗','短链接'],['analytics','◷','数据洞察'],['exports','↓','导出中心'],['keys','⌘','API Keys']];app.innerHTML=`<div class="layout"><aside class="sidebar"><div class="brand">JOBB<span>↗</span></div><div class="eyebrow" style="color:#94ad98">YOUR LINK WORKSPACE</div><nav>${tabs.map(([id,icon,label])=>`<button data-tab="${id}" class="${state.tab===id?'active':''}">${icon}　${label}</button>`).join('')}</nav><div class="bottom"><p>${state.user.avatarUrl?`<img class="avatar" src="${esc(state.user.avatarUrl)}" referrerpolicy="no-referrer">`:''}${esc(state.user.nickname)}</p><small>每一次分享，都有价值。</small><p><button id="password">修改密码</button><button id="logout">退出登录</button></p></div></aside><main class="workspace"><header class="topbar"><div><div class="eyebrow">JOBB / ${state.tab.toUpperCase()}</div><h1>${tabs.find(t=>t[0]===state.tab)[2]}</h1><span class="muted">${{links:'让每个链接，成为有效连接。',analytics:'把访问变成看得见的洞察。',exports:'你的数据，随时带走。',keys:'让 Agent 加入你的工作流。'}[state.tab]}</span></div><span class="pill">●　工作空间</span></header><section id="content"><div class="loading">正在载入…</div></section></main></div>`;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.user=null;state.csrf=null;await login();});}
+function shell(){const tabs=[['links','↗','短链接'],['analytics','◷','数据洞察'],['exports','↓','导出中心'],['keys','⌘','API Keys']];app.innerHTML=`<div class="layout"><aside class="sidebar">${logo}<nav>${tabs.map(([id,icon,label])=>`<button data-tab="${id}" class="${state.tab===id?'active':''}">${glyph(id)}${label}</button>`).join('')}</nav><div class="bottom"><p>${state.user.avatarUrl?`<img class="avatar" src="${esc(state.user.avatarUrl)}" referrerpolicy="no-referrer">`:''}${esc(state.user.nickname)}</p><p><button id="password">修改密码</button><button id="logout">退出登录</button></p></div></aside><main class="workspace"><header class="topbar"><div><div class="eyebrow">JOBB / ${state.tab.toUpperCase()}</div><h1>${tabs.find(t=>t[0]===state.tab)[2]}</h1><span class="muted">${{links:'按分组管理链接、目标网址和有效期',analytics:'查看访问趋势与来源分布',exports:'查看任务进度并下载报表',keys:'让 Agent 加入你的工作流。'}[state.tab]}</span></div><span class="pill">jobb.lol</span></header><section id="content"><div class="loading">正在载入…</div></section></main></div>`;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.user=null;state.csrf=null;await login();});}
 async function render(){shell();try{await ({links:renderLinks,analytics:renderAnalytics,exports:renderExports,keys:renderKeys}[state.tab])();}catch(e){document.querySelector('#content').innerHTML=`<div class="panel error">${esc(e.message)} <button id="retry">重试</button></div>`;on('retry','click',render);}}
 function groupEditor(id){const g=state.groups.find(g=>g.id===id);open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除此分组？所有链接及已删除链接将迁移到默认分组，历史统计保留。')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}
 function linkEditor(link=null){open(link?'编辑短链接':'创建短链接',field('链接名称','name',link?.name??'','text',true)+field('目标网址','targetUrl',link?.targetUrl??'','url',true)+`<label>分组<select name="groupId">${options(state.groups,link?.groupId??state.group)}</select></label>`+field('过期时间，留空表示永久','expireAt',link?.expireAt?new Date(new Date(link.expireAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local')+`<label>备注<textarea name="remark" maxlength="500">${esc(link?.remark)}</textarea></label>`,async f=>{const p=Object.fromEntries(f);p.expireAt=p.expireAt?new Date(p.expireAt).toISOString():null;await send('/api/links'+(link?'/'+link.id:''),link?'PATCH':'POST',p);toast(link?'链接已更新':'短链接已创建');await loadGroups();await renderLinks();},link?'保存修改':'创建链接');}
