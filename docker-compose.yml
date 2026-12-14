@@ -1,0 +1,29 @@
+services:
+  mysql:
+    image: public.ecr.aws/docker/library/mysql:8.4
+    restart: unless-stopped
+    ports: ["127.0.0.1:3306:3306"]
+    environment:
+      MYSQL_DATABASE: jobb_shortlink
+      MYSQL_USER: shortlink
+      MYSQL_PASSWORD: ${DB_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    command: ["--default-time-zone=+00:00", "--innodb-buffer-pool-size=128M", "--max-connections=30", "--mysqlx=OFF", "--performance-schema=OFF"]
+    volumes: [mysql_data:/var/lib/mysql]
+    logging:
+      options: {max-size: "10m", max-file: "3"}
+  redis:
+    image: public.ecr.aws/docker/library/redis:7.4-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:6379:6379"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis_data:/data]
+    logging:
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  mysql_data:
+    external: true
+    name: jobb-shortlink_mysql_data
+  redis_data:
+    external: true
+    name: jobb-shortlink_redis_data

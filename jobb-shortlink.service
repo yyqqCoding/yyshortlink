@@ -1,0 +1,18 @@
+[Unit]
+Description=JOBB Shortlink
+After=network-online.target docker.service rocketmq-broker.service
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/opt/jobb-shortlink
+EnvironmentFile=/opt/jobb-shortlink/.env
+Environment=SERVER_ADDRESS=127.0.0.1
+ExecStart=/opt/jdk/bin/java -Xms128m -Xmx384m -jar /opt/jobb-shortlink/app.jar
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

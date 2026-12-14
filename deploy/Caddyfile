@@ -1,0 +1,15 @@
+{$DOMAIN:jobb.lol} {
+  encode zstd gzip
+  handle /api/* {
+    reverse_proxy backend:8080
+  }
+  handle /mcp* {
+    reverse_proxy backend:8080
+  }
+  handle /actuator/* {
+    reverse_proxy backend:8080
+  }
+  handle {
+    reverse_proxy web:80
+  }
+}

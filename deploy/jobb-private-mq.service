@@ -1,0 +1,10 @@
+[Unit]
+Description=Restrict RocketMQ listeners to loopback traffic
+Before=rocketmq-namesrv.service rocketmq-broker.service
+After=network-pre.target
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/jobb-shortlink/private-mq.sh
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

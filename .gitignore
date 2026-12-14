@@ -1,0 +1,10 @@
+.env
+*.zip
+backend/target/
+frontend/dist/
+*.log
+__pycache__/
+admin-login*.txt
+deploy/release-*.zip
+
+.work-*.py

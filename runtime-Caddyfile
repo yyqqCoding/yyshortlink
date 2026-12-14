@@ -1,0 +1,32 @@
+jobb.lol {
+ encode gzip
+ header {
+  X-Content-Type-Options nosniff
+  Referrer-Policy strict-origin-when-cross-origin
+  -Server
+ }
+ @backend path /api/* /mcp /mcp/* /actuator/health
+ handle @backend {
+  reverse_proxy 127.0.0.1:8080 {
+   header_up X-Forwarded-For {remote_host}
+   header_up X-Forwarded-Proto https
+   header_up X-Forwarded-Host jobb.lol
+  }
+ }
+ @code path_regexp short ^/[A-Za-z0-9]{8}$
+ handle @code {
+  reverse_proxy 127.0.0.1:8080 {
+   header_up X-Forwarded-For {remote_host}
+   header_up X-Forwarded-Proto https
+  }
+ }
+ handle {
+  root * /srv
+  try_files {path} /index.html
+  file_server
+ }
+}
+
+www.jobb.lol {
+ redir https://jobb.lol{uri} 308
+}

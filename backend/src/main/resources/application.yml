@@ -1,0 +1,37 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  servlet.session.timeout: 5m
+spring:
+  application.name: jobb-shortlink
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/jobb_shortlink?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}
+    username: ${DB_USERNAME:shortlink}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 1
+      connection-timeout: 2000
+  data.redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    timeout: 800ms
+  flyway.enabled: true
+  ai.mcp.server:
+    name: jobb-shortlink
+    version: 1.0.0
+    protocol: STATELESS
+    type: SYNC
+    stateless.mcp-endpoint: /mcp
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 10
+shortlink:
+  domain: ${SHORTLINK_DOMAIN:https://jobb.lol}
+  jwt-secret: ${JWT_SECRET}
+  visitor-cookie-days: 365
+  export-dir: ${EXPORT_DIR:/var/lib/jobb-shortlink/exports}
+  mq-endpoint: ${MQ_ENDPOINT:127.0.0.1:8081}
+management.endpoints.web.exposure.include: health,info
