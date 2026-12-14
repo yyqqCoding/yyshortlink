@@ -198,3 +198,105 @@ button:active{transform:scale(.96)}
 .toolbar input{flex-basis:100%}
 .metric strong{overflow-wrap:anywhere}
 }
+
+/* 官网 */
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+.site{background:white;color:#121324}
+.mast,footer,.choices,.mast nav,.cta,.mast button,summary,.switches{display:flex;align-items:center}
+.mast,footer{justify-content:space-between;padding:16px max(5vw,calc(50% - 680px));background:#ffffffed;border-bottom:1px solid #1114290d}
+.mast{position:sticky;top:0;z-index:5;backdrop-filter:blur(20px)}
+.mast nav{gap:2vw}
+.mast a,footer a{color:inherit;font-size:16px}
+.mast a:hover:not(.cta),footer a:hover{color:var(--accent)}
+.mast .brand svg,footer .brand svg{background:#5546ed;color:white}
+.hero a{color:white}
+.cta,.mast .cta{display:inline-flex;background:#5144ee;color:white;border-radius:40px;gap:12px;padding:14px 26px;transition:.3s}
+.mast .cta{padding:9px 22px}
+.cta:hover{background:#3023ce;transform:translateY(-3px)}
+.cta svg{width:22px}
+.showcase,.feature{text-align:center;overflow:hidden}
+.showcase{display:grid;justify-items:center;align-content:center;min-height:calc(100svh - 74px);background:radial-gradient(ellipse at 50% 95%,#ddd8ff,transparent 65%),linear-gradient(white,#f3f7ff);padding:6vh 0}
+.showcase h1{font-size:clamp(42px,6vw,104px);letter-spacing:-.05em;margin:0 0 28px;animation:enter .7s both}
+.showcase span{background:linear-gradient(105deg,#3145cb,#7560ff,#ba58dd);background-clip:text;color:transparent}
+.choices{gap:26px;font-size:18px}
+.ribbon{width:min(82vw,105vh,1080px);margin-top:5vh;filter:drop-shadow(0 28px 19px #4631c32b);animation:float 7s ease-in-out infinite}
+@keyframes float{0%,100%{transform:rotate(-6deg)}50%{transform:translateY(-12px) rotate(1deg)}}
+.feature{padding:clamp(72px,9vw,160px) 5vw;font-size:clamp(18px,2vw,26px)}
+.feature h2{font-size:clamp(34px,4.5vw,80px);letter-spacing:-.04em;margin-bottom:30px}
+.switches{margin:auto;width:fit-content;background:#f4f4fa;padding:6px;border-radius:40px}
+.switches button,.mast button{border:none;background:transparent;font-size:16px;border-radius:30px;gap:8px}
+.switches [aria-pressed=true],.mast nav [aria-pressed=true]{background:#191931;color:white}
+#preview{display:grid;align-content:center;gap:14px;margin:44px auto 0;max-width:740px;padding:28px;min-height:300px;background:linear-gradient(135deg,#d6f3ff,#c7beff,#ffe1ef);border-radius:36px}
+#preview div{padding:18px;background:#fffd;border-radius:16px;box-shadow:0 10px 32px #38378312;animation:enter .5s both;overflow-wrap:anywhere;font-size:clamp(16px,1.6vw,22px)}
+#preview svg,.toolbar h2 svg{width:24px;vertical-align:middle;margin-right:12px;color:var(--accent)}
+.night{background:radial-gradient(ellipse at bottom,#433899,#101025 65%);color:white}
+.pulse{height:clamp(150px,23vw,310px);display:flex;align-items:end;justify-content:center;gap:1.5%;max-width:1000px;margin:60px auto 0}
+.pulse i{width:3%;border-radius:40px;background:linear-gradient(#9afffc,#9279ff 70%,transparent);animation:wave 3s ease-in-out alternate infinite;transform-origin:bottom}
+@keyframes wave{50%{transform:scaleY(.63)}}
+#connect{background:linear-gradient(115deg,#e0ebff,#fff,#f2e6ff)}
+/* 工作台 */
+.studio{min-height:100svh;background:linear-gradient(#eaedff,transparent 420px),#f6f7fb;font-size:16px}
+.studio nav{gap:6px}
+.account{position:relative}
+summary{gap:10px;cursor:pointer}
+.portrait,summary img{width:42px;height:42px;border-radius:50%;box-shadow:0 0 0 3px white,0 0 0 4px #dedcf7}
+summary img{position:absolute;object-fit:cover}
+.account div{position:absolute;right:0;top:56px;background:white;box-shadow:0 18px 48px #13173822;border-radius:20px;padding:10px;width:170px;animation:enter .2s both}
+.account :is(button,a){display:block;text-align:left;width:100%;padding:13px 16px;border-radius:12px}
+.account :is(button,a):hover{background:#f3f3fc}
+.workspace{max-width:1440px;margin:auto;padding:46px 4vw}
+.workspace h1{font-size:clamp(30px,3vw,44px);margin-bottom:30px}
+.panel,.metric{border-radius:22px;border-color:#ececf6;box-shadow:0 12px 36px #25255808}
+.toolbar h2{margin:0 auto 0 0}
+.toolbar input{max-width:420px}
+#search,#scope-id{margin-right:auto}
+th,td,.actions button,.bar-row,.tag,.url{font-size:14px}
+.actions button{border:none;background:#f4f5fc}
+.actions button:hover{background:#e7e6ff}
+.actions button:first-child{color:var(--accent)}
+.tag{border-radius:30px;padding:6px 12px}
+td .name{font-size:17px}
+.group .select-group{min-width:0}
+.metric{background:linear-gradient(125deg,#3428af,#7468f9);color:white}
+.metric small{color:inherit;font-size:16px}
+.metric:nth-child(even){background:linear-gradient(125deg,#13496e,#128184)}
+.metric svg{float:right;width:56px;opacity:.7;padding:12px;background:#ffffff24;border-radius:18px}
+.chart .area{fill:url(#fade)}
+.chart circle{fill:#5f4af6;stroke:white;stroke-width:2}
+.chart circle:hover{r:8px}
+.bar i{background:linear-gradient(90deg,#766afc,#56b6dc)}
+.bar-row{grid-template-columns:minmax(80px,auto) 1fr auto;overflow-wrap:anywhere}
+pre{background:#17192e;color:#c4e7ff;padding:24px;font-size:15px}
+.note{font-size:14px}
+.empty:before{content:'↓';display:block;margin:0 auto 24px;background:#efeeff;width:72px;line-height:72px;border-radius:24px;color:#5444df;font-size:34px}
+@media(max-width:1000px){
+.studio .mast{flex-wrap:wrap;gap:14px}
+.studio nav{order:3;width:100%;justify-content:center}
+.workspace{padding:28px 3vw}
+}
+@media(max-width:750px){
+.mast{flex-wrap:wrap;gap:14px;padding:14px 4vw}
+.site nav{order:3;width:100%;justify-content:space-evenly}
+html{scroll-padding-top:115px}
+.showcase{min-height:calc(100svh - 105px)}
+.showcase span{display:block}
+.showcase h1{font-size:12vw;line-height:1.18}
+.ribbon{width:96vw;margin-top:10vh}
+.choices{font-size:16px;gap:18px}
+.switches button,.mast nav button{padding:10px 7px;font-size:14px}
+.mast nav button svg{display:none}
+#preview{padding:14px}
+.links-layout .table-wrap :is(table,tbody,td){display:block}
+.links-layout thead tr{display:flex;align-items:center;padding:0}
+.links-layout th{background:transparent;padding:8px 0}
+.links-layout th:first-child{width:30px}
+.links-layout th:nth-child(n+3){display:none}
+.links-layout tr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;border-top:1px solid var(--line);padding:14px 0}
+.links-layout td{padding:5px 0;border:none}
+.links-layout td:nth-child(n+4){grid-column:2/-1;color:#686986}
+.links-layout .url{max-width:100%}
+.actions button{padding:9px 6px}
+.metric svg{width:32px;padding:6px}
+.metric small{display:block;font-size:14px}
+.chart{height:auto}
+}
