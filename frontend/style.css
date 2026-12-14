@@ -544,3 +544,19 @@ dialog,.studio{font-size:16px}
 .link-tools{justify-content:space-between}
 }
 @media(max-width:360px){.site nav svg{display:none}}
+
+.showcase{position:relative;isolation:isolate}
+.showcase:before{content:"";position:absolute;inset:12% -10% -18%;z-index:-1;background:radial-gradient(closest-side at 25% 62%,#84ebff77,transparent),radial-gradient(closest-side at 76% 53%,#ed99ff77,transparent);animation:aurora 9s ease-in-out alternate infinite}
+@keyframes aurora{to{transform:scale(1.18) rotate(14deg);filter:hue-rotate(55deg)}}
+.showcase h1 span{background-size:220%;animation:shineText 4s ease infinite alternate}
+@keyframes shineText{to{background-position:100%}}
+.cosmos,.cosmos:hover,.cosmos:active{position:relative;display:block;background:transparent;border:none;padding:0;max-width:100%;transition:transform .45s ease-out;animation:launch 1.35s cubic-bezier(.17,.78,.22,1)}
+.cosmos .ribbon{display:block;max-width:100%;overflow:visible}
+@keyframes launch{0%{transform:perspective(900px) rotateX(76deg) rotateZ(-55deg) scale(.18);opacity:0}72%{transform:perspective(900px) rotateX(-12deg) rotateZ(7deg) scale(1.06)}100%{transform:none}}
+.cosmos i{position:absolute;left:50%;top:53%;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 16px 6px #735eff99;opacity:0;pointer-events:none}
+.burst i{animation:sparks 1.25s var(--delay) ease-out}
+@keyframes sparks{0%{transform:rotate(var(--angle)) translateX(0);opacity:0}30%{opacity:1}100%{transform:rotate(var(--angle)) translateX(min(49vw,530px)) scale(.15);opacity:0}}
+@supports(animation-timeline:view()){
+  .integrations article,.pulse,.switches{animation:surface linear both;animation-timeline:view();animation-range:entry 0% entry 92%}
+  @keyframes surface{from{opacity:.15;transform:perspective(900px) rotateX(30deg) translateY(72px) scale(.84)}to{opacity:1;transform:none}}
+}

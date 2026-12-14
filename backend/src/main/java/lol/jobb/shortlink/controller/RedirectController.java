@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.core.io.ClassPathResource;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -30,8 +33,8 @@ public class RedirectController {
     private final IKeyService limits;
 
     @RequestMapping(value = "/{code:[A-Za-z0-9]{8}}", method = {RequestMethod.GET, RequestMethod.HEAD})
-    public ResponseEntity<Void> redirect(@PathVariable("code") String code, HttpServletRequest req,
-            HttpServletResponse res) {
+    public ResponseEntity<String> redirect(@PathVariable("code") String code, HttpServletRequest req,
+            HttpServletResponse res) throws IOException {
         try {
             limits.limit("redirect:" + HexFormat.of().formatHex(KeyDigest.hash(req.getRemoteAddr())), 300, 1);
         } catch (Problem e) {
@@ -40,7 +43,10 @@ public class RedirectController {
         }
         var link = cache.find(code);
         if (link == null || !link.getEffectiveStatus().equals("ACTIVE")) {
-            return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+            String page = new ClassPathResource("link-unavailable.html").getContentAsString(StandardCharsets.UTF_8);
+            return ResponseEntity.status(404).cacheControl(CacheControl.noStore())
+                    .header("Content-Type", "text/html;charset=UTF-8")
+                    .body(page);
         }
         if (req.getMethod().equals("GET")) {
             String visitor = null;

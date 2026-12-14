@@ -456,7 +456,10 @@ function home(){
       <section class="showcase">
         <h1>短链接，<span>无限可能。</span></h1>
         <div class="choices"><a class="cta" href="#workspace">进入工作台</a><a href="#product">探索功能</a></div>
-        ${ribbon()}
+        <button class="cosmos" aria-label="播放无限环动画">
+          ${ribbon()}
+          ${Array.from({length:18},(_,i)=>`<i style="--angle:${20*i}deg;--delay:${i%4*70}ms"></i>`).join('')}
+        </button>
       </section>
       <section id="product" class="feature">
         <h2>长网址，短着发。</h2>
@@ -493,6 +496,23 @@ function home(){
       `<div>${glyph(i===1?'exports':'brand')}${v}</div>`).join('');
   });
   buttons[0].click();
+  const stage=app.querySelector('.cosmos');
+  stage.onpointermove=e=>{
+    if(reducedMotion.matches||e.pointerType==='touch')return;
+    const rect=stage.getBoundingClientRect();
+    stage.style.transform=`perspective(960px) rotateX(${(0.5-(e.clientY-rect.top)/rect.height)*32}deg) rotateY(${((e.clientX-rect.left)/rect.width-.5)*42}deg)`;
+  };
+  stage.onpointerleave=()=>stage.style.transform='';
+  stage.onclick=()=>{
+    if(reducedMotion.matches)return;
+    stage.classList.remove('burst');
+    void stage.offsetWidth;
+    stage.classList.add('burst');
+    stage.querySelector('svg').animate([
+      {transform:'scale(1)'},{transform:'scale(.68) rotate(-30deg)',offset:.22},
+      {transform:'scale(1.1) rotate(190deg)',offset:.76},{transform:'scale(1) rotate(180deg)'}
+    ],{duration:1250,easing:'cubic-bezier(.22,.65,.32,1)'});
+  };
   trackSections();
 }
 
