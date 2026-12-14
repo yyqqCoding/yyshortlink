@@ -433,7 +433,7 @@ function ribbon(){
   let tube='';
   for(let i=0;i<=720;i++){
     const t=(i-46)*Math.PI/360, x=480+362*Math.sin(t), y=235+139*Math.sin(2*t);
-    tube+=`<circle opacity="${Math.min(1,(720-i)/22)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(61+12*Math.cos(t)).toFixed(1)}" fill="url(#silk)" transform="rotate(${Math.atan2(278*Math.cos(2*t),362*Math.cos(t))*180/Math.PI} ${x} ${y})"/>`;
+    tube+=`<circle opacity="${Math.min(1,(720-i)/22)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(47+10*Math.cos(t)).toFixed(1)}" fill="url(#silk)" transform="rotate(${Math.atan2(278*Math.cos(2*t),362*Math.cos(t))*180/Math.PI} ${x} ${y})"/>`;
   }
   return `<svg class="ribbon" viewBox="0 0 960 470" aria-hidden="true">
     <defs><linearGradient id="silk" x2="0" y2="1">
@@ -442,7 +442,11 @@ function ribbon(){
       <stop offset=".4" stop-color="#a4a8ff"/><stop offset=".58" stop-color="#6251ff"/>
       <stop offset=".8" stop-color="#311ba7"/><stop offset=".94" stop-color="#bd80ff"/>
       <stop offset="1" stop-color="#ffe5ff"/>
-    </linearGradient></defs>${tube}</svg>`;
+    </linearGradient></defs>${tube}
+    <g text-anchor="middle" fill="#17153e" font-weight="800" font-size="47" letter-spacing="-2">
+      <text x="279" y="251">短链接</text>
+      <text x="681" y="251" fill="#5531cb">无限可能</text>
+    </g></svg>`;
 }
 
 function home(){
@@ -454,10 +458,10 @@ function home(){
     </header>
     <main>
       <section class="showcase">
-        <h1>短链接，<span>无限可能。</span></h1>
+        <h1 class="loop-title">短链接，无限可能。</h1>
         <div class="choices"><a class="cta" href="#workspace">进入工作台</a><a href="#product">探索功能</a></div>
         <button class="cosmos" aria-label="播放无限环动画">
-          ${ribbon()}
+          <span class="rotor">${ribbon()}</span>
           ${Array.from({length:18},(_,i)=>`<i style="--angle:${20*i}deg;--delay:${i%4*70}ms"></i>`).join('')}
         </button>
       </section>
@@ -500,7 +504,7 @@ function home(){
   stage.onpointermove=e=>{
     if(reducedMotion.matches||e.pointerType==='touch')return;
     const rect=stage.getBoundingClientRect();
-    stage.style.transform=`perspective(960px) rotateX(${(0.5-(e.clientY-rect.top)/rect.height)*32}deg) rotateY(${((e.clientX-rect.left)/rect.width-.5)*42}deg)`;
+    stage.style.transform=`perspective(2200px) rotateX(${(0.5-(e.clientY-rect.top)/rect.height)*32}deg) rotateY(${((e.clientX-rect.left)/rect.width-.5)*28}deg)`;
   };
   stage.onpointerleave=()=>stage.style.transform='';
   stage.onclick=()=>{
@@ -508,10 +512,14 @@ function home(){
     stage.classList.remove('burst');
     void stage.offsetWidth;
     stage.classList.add('burst');
-    stage.querySelector('svg').animate([
-      {transform:'scale(1)'},{transform:'scale(.68) rotate(-30deg)',offset:.22},
-      {transform:'scale(1.1) rotate(190deg)',offset:.76},{transform:'scale(1) rotate(180deg)'}
-    ],{duration:1250,easing:'cubic-bezier(.22,.65,.32,1)'});
+    const rotor=stage.querySelector('.rotor');
+    rotor.getAnimations().forEach(animation=>animation.cancel());
+    rotor.animate([
+      {transform:'rotateX(0deg)'},
+      {transform:'rotateX(-18deg) scale(1.03)',offset:.2},
+      {transform:'rotateX(345deg) scale(.94)',offset:.8},
+      {transform:'rotateX(360deg)'}
+    ],{duration:1500,easing:'cubic-bezier(.3,.1,.24,1)'});
   };
   trackSections();
 }
