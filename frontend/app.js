@@ -658,8 +658,145 @@ function sculpture(stage){
   restart();
   return dispose;
 }
+// 官网示例只在浏览器中演示，三屏共用同一个活动和访问序列。
+function bindDemo(id,render){
+  const group=app.querySelector('#'+id+' .segments');
+  const controls=[...group.children];
+  group.style.setProperty('--count',controls.length);
+  function select(index){
+    group.style.setProperty('--choice',index);
+    controls.forEach((button,i)=>button.setAttribute('aria-pressed',i===index));
+    render(index);
+  }
+  controls.forEach((button,i)=>button.onclick=()=>select(i));
+  select(0);
+}
+
+function linkDemo(campaign){
+  const from=app.querySelector('.source-demo'),to=app.querySelector('.result-demo');
+  const prism=app.querySelector('.prism');
+  const entries=[campaign,{path:'poster',code:'Poster26'},{path:'lookbook',code:'LookBook'}];
+  const chip=(icon,label,i=0)=>`<div style="--i:${i}">${glyph(icon)}<span>${label}</span></div>`;
+  const links=entries.map(({code},i)=>chip('brand','jobb.lol/'+code,i)).join('');
+  bindDemo('product',mode=>{
+    const replay=()=>{
+      if(mode===0){
+        from.innerHTML=chip('brand',campaign.path);
+        to.innerHTML=chip('brand','jobb.lol/'+campaign.code);
+      }else if(mode===1){
+        from.innerHTML=links;
+        to.innerHTML=chip('folder',campaign.name+' · 3 条');
+      }else{
+        from.innerHTML=entries.map(({path},i)=>chip('brand',i?'example.com/'+path:path,i)).join('');
+        to.innerHTML=links;
+      }
+      if(!reducedMotion.matches&&prism.closest('.in-view')){
+        prism.querySelector('span').animate([
+          {transform:'translateY(0)'},{transform:'translateY(-16%) rotateY(180deg)'},{transform:'rotateY(360deg)'}
+        ],{duration:860,easing:'cubic-bezier(.3,.65,.25,1)'});
+      }
+    };
+    replay();
+    prism.onclick=replay;
+  });
+}
+
+function trendDemo(hours,week,days){
+  const plot=app.querySelector('.plot'),slider=plot.querySelector('input');
+  const probe=plot.querySelector('.probe'),caption=probe.querySelector('b');
+  bindDemo('insight',weekly=>{
+    const values=weekly?week:hours;
+    const labels=weekly?days:hours.map((_,i)=>String(i).padStart(2,'0')+':00');
+    const max=Math.max(...values),last=values.length-1;
+    const step=1000/last;
+    const points=values.map((value,i)=>[step*i,278-194*value/max]);
+    // 用相邻斜率的调和平均值平滑折线，峰谷处取水平切线，避免过冲。
+    const slopes=points.map(([,y],i)=>{
+      if(i===0)return points[1][1]-y;
+      if(i===last)return y-points[i-1][1];
+      const a=y-points[i-1][1],b=points[i+1][1]-y;
+      return a*b>0?2*a*b/(a+b):0;
+    });
+    let path=`M${points[0]}`;
+    for(let i=1;i<=last;i++){
+      const [x,y]=points[i],prev=points[i-1][1];
+      path+=` C${x-2*step/3} ${prev+slopes[i-1]/3} ${x-step/3} ${y-slopes[i]/3} ${x} ${y}`;
+    }
+    plot.querySelector('.plot-ink').innerHTML=`
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="line"><stop stop-color="#3475f7"/><stop offset=".6" stop-color="#5541ed"/><stop offset="1" stop-color="#b33ee3"/></linearGradient>
+          <linearGradient id="tide" x2="0" y2="1"><stop stop-color="#6352fc" stop-opacity=".42"/><stop offset="1" stop-color="#6b8bff" stop-opacity=".02"/></linearGradient>
+        </defs>
+        <path fill="url(#tide)" d="${path} V300 H0Z"/>
+        <path fill="none" stroke="url(#line)" stroke-width="4" vector-effect="non-scaling-stroke" d="${path}"/>
+      </svg>`;
+    app.querySelector('.ticks').innerHTML=labels.map((label,i)=>
+      weekly||[0,6,12,18,23].includes(i)?`<span style="left:${i/last*100}%">${label}</span>`:'').join('');
+    function show(i){
+      i=Math.min(last,Math.max(0,i));
+      slider.value=i;
+      const label=labels[i]+' · '+values[i].toLocaleString('zh-CN')+' 次';
+      slider.setAttribute('aria-valuetext',label);
+      probe.style.left=i/last*100+'%';
+      probe.style.top=points[i][1]/3+'%';
+      caption.textContent=label;
+      caption.style.setProperty('--shift',(0.5-i/last)*100+'%');
+    }
+    slider.max=last;
+    slider.oninput=()=>show(slider.valueAsNumber);
+    slider.onpointermove=e=>{
+      if(e.pointerType==='mouse'&&!e.buttons)show(Math.round(e.offsetX/slider.clientWidth*last));
+    };
+    show(values.indexOf(max));
+  });
+}
+
+function integrationDemo(campaign,week,days){
+  const body=app.querySelector('.console-body');
+  const peak=Math.max(...week),day=days[week.indexOf(peak)];
+  const payload={name:campaign.name,targetUrl:'https://'+campaign.path};
+  const request=JSON.stringify(payload,null,2);
+  const formatted=Object.entries(payload).map(([key,value])=>
+    `  "${key}": <em>${esc(JSON.stringify(value))}</em>`).join(',\n');
+  bindDemo('connect',mcp=>{
+    body.innerHTML=mcp?`
+      <div class="exchange">
+        <div class="question">${campaign.name}这周哪天访问最多？</div>
+        <div class="answer">${glyph('nodes')}<span>${day}最高，共 <strong>${peak.toLocaleString('zh-CN')}</strong> 次访问。</span></div>
+        <div class="mini-week">${week.map((v,i)=>`<i style="height:${v/peak*100}%;--i:${i}" class="${v===peak?'peak':''}"></i>`).join('')}</div>
+      </div>
+      <div class="console-foot">https://jobb.lol/mcp<button aria-label="复制 MCP 地址">${glyph('copy')}</button></div>`:`
+      <div class="api-demo">
+        <div><strong>POST</strong> /api/links</div>
+        <pre>{\n${formatted}\n}</pre>
+      </div>
+      <div class="console-foot"><span>${glyph('done')}jobb.lol/${campaign.code}</span><button aria-label="复制请求体 JSON">${glyph('copy')}JSON</button></div>`;
+    const copy=body.querySelector('button');
+    let resetCopy;
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(mcp?'https://jobb.lol/mcp':request);
+        copy.innerHTML=glyph('done')+'已复制';
+        clearTimeout(resetCopy);
+        resetCopy=setTimeout(()=>{copy.innerHTML=glyph('copy')+(mcp?'':'JSON');},1700);
+      }catch{toast('复制失败，请检查剪贴板权限');}
+    };
+  });
+}
+
+function setupDemos(campaign){
+  const hours=[104,80,51,34,56,112,149,332,410,306,482,542,731,623,380,416,538,685,845,1028,878,734,461,239];
+  const week=[5123,8376,6052,9403,12461,8980,hours.reduce((a,b)=>a+b,0)];
+  const days=Array.from('一二三四五六日',d=>'周'+d);
+  linkDemo(campaign);
+  trendDemo(hours,week,days);
+  integrationDemo(campaign,week,days);
+}
+
 let releaseScene;
 function home(){
+  const campaign={name:'夏季发布会',path:'example.com/summer?from=poster',code:'Summer26'};
   document.title='JOBB · 短链接平台';
   app.innerHTML=`<div class="site">
     <header class="mast"><a href="#home">${logo}</a>
@@ -672,41 +809,58 @@ function home(){
         <div class="choices"><a class="cta" href="#workspace">进入工作台${glyph("arrow")}</a><a href="#product">探索功能</a></div></div>
         <button class="cosmos" aria-label="旋转无限环"><canvas aria-hidden="true"></canvas></button>
       </section>
-      <section id="product" class="feature">
-        <h2>长网址，短着发。</h2>
-        <div class="switches">${['缩短网址','分组管理','批量创建'].map((t,i)=>`<button data-demo="${i}">${t}</button>`).join('')}</div>
-        <div id="preview"></div>
+      <section id="product" class="feature" aria-labelledby="product-title">
+        <h2 id="product-title">长网址，<span>短着发。</span></h2>
+        <div class="segments" role="group" aria-label="链接管理演示">
+          <button>缩短网址</button><button>分组管理</button><button>批量创建</button>
+        </div>
+        <div class="converter">
+          <svg class="streams" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="current"><stop stop-color="#6ea1ff" stop-opacity="0"/><stop offset=".32" stop-color="#69baff"/><stop offset=".55" stop-color="#7252ff"/><stop offset=".76" stop-color="#b05afb"/><stop offset="1" stop-color="#b05afb" stop-opacity="0"/></linearGradient></defs>
+            ${Array.from({length:11},(_,i)=>{
+              const y=(i-5)*35;
+              const path=`M0 ${200+y*.46} C290 ${200+y*1.85} 355 ${200+y*.14} 600 200 S945 ${200-y*1.85} 1200 ${200-y*.46}`;
+              return `<path d="${path}"/><path class="spark" pathLength="100" d="${path}" style="animation-delay:-${i*.73}s"/>`;
+            }).join('')}
+          </svg>
+          <div class="source-demo"></div>
+          <button class="prism" aria-label="重播链接演示"><span><img src="${document.querySelector('link[rel=icon]').href}" alt=""></span></button>
+          <div class="result-demo" aria-live="polite"></div>
+        </div>
       </section>
-      <section class="feature night" id="insight">
-        <h2>看见每一次跳转。</h2>
-        <p>访问趋势 · 访客分布 · 报表导出</p>
-        <div class="pulse" aria-hidden="true">${[12,21,16,25,38,41,34,29,43,62,52,46,54,69,82,71,63,58,74,89,100].map((h,i)=>`<i style="height:${h}%;animation-delay:${i*45}ms"></i>`).join('')}</div>
+      <section id="insight" class="feature" aria-labelledby="insight-title">
+        <h2 id="insight-title">看见每一次<span>跳转。</span></h2>
+        <div class="trend-demo">
+          <div class="trend-head">
+            <div>${glyph('brand')}${campaign.code} · 访问示例</div>
+            <div class="segments" role="group" aria-label="访问周期"><button>24 小时</button><button>7 天</button></div>
+          </div>
+          <div class="plot">
+            <div class="plot-ink" aria-hidden="true"></div>
+            <div class="probe" aria-hidden="true"><b></b></div>
+            <input type="range" min="0" step="1" aria-label="查看分时访问量">
+          </div>
+          <div class="ticks" aria-hidden="true"></div>
+        </div>
       </section>
-      <section class="feature" id="connect"><h2>接入你的工作流。</h2>
-        <div class="integrations">
-          <article>${glyph("keys")}<h3>REST API</h3><p>用 API 密钥管理短链接</p>
-            <div class="terminal"><code><b>GET</b> /api/links</code><code><b>POST</b> /api/links</code></div>
-          </article>
-          <article>${glyph("nodes")}<h3>MCP</h3><p>在 AI 助手中查询访问趋势</p>
-            <div class="network"><span>Codex</span><i></i>${glyph("brand")}<i></i><span>Claude Code</span></div>
-          </article>
-        </div><a class="cta" href="#workspace">进入工作台</a>
+      <section id="connect" class="feature" aria-labelledby="connect-title">
+        <div class="dev-scene">
+          <div class="dev-title">
+            <h2 id="connect-title">用代码创建，<br><span>向 AI 提问。</span></h2>
+            <a class="cta" href="#workspace">进入工作台${glyph("arrow")}</a>
+          </div>
+          <div class="console-demo">
+            <div class="segments" role="group" aria-label="接入示例">
+              <button>${glyph('keys')}REST API</button><button>${glyph('nodes')}MCP</button>
+            </div>
+            <div class="console-body"></div>
+          </div>
+        </div>
       </section>
     </main>
     <footer><a href="#home">${logo}</a><a href="#home">回到顶部</a></footer>
   </div>`;
-  const examples=[
-    ['example.com/collection/summer?source=poster','jobb.lol/Summer26'],
-    ['夏季发布会','活动海报','新品目录'],
-    ['jobb.lol/Poster26','jobb.lol/LookBook','jobb.lol/Summer26']
-  ];
-  const buttons=app.querySelectorAll('[data-demo]');
-  buttons.forEach((b,i)=>b.onclick=()=>{
-    buttons.forEach(el=>el.setAttribute('aria-pressed',el===b));
-    document.querySelector('#preview').innerHTML=examples[i].map((v,j)=>
-      `<div>${glyph(i===1?'exports':'brand')}${v}</div>`).join('');
-  });
-  buttons[0].click();
+  setupDemos(campaign);
   releaseScene=sculpture(app.querySelector('.cosmos'));
   trackSections();
 }
@@ -730,10 +884,15 @@ function highlight(id){
   });
 }
 function trackSections(){
-  if(travel||!document.querySelector('.site'))return;
-  const sections=[...document.querySelectorAll('.feature')];
-  const active=sections.filter(el=>el.getBoundingClientRect().top<innerHeight*.47).pop();
-  highlight(scrollY+innerHeight>=document.documentElement.scrollHeight-2?'connect':active?.id);
+  if(!document.querySelector('.site'))return;
+  const sections=document.querySelectorAll('.feature');
+  let active;
+  for(const section of sections){
+    const rect=section.getBoundingClientRect();
+    section.classList.toggle('in-view',rect.top<innerHeight&&rect.bottom>0);
+    if(rect.top<Math.max(innerHeight*.47,150))active=section;
+  }
+  if(!travel)highlight(scrollY+innerHeight>=document.documentElement.scrollHeight-2?'connect':active?.id);
 }
 function glide(id){
   cancelTravel();
@@ -750,14 +909,10 @@ function glide(id){
     scrollTo({top:from+distance*t*t*(3-2*t),behavior:'instant'});
     if(t<1){travel=requestAnimationFrame(frame);return;}
     travel=0;
+    trackSections();
     if(!section)return;
     section.tabIndex=-1;
     section.focus({preventScroll:true});
-    if(!reducedMotion.matches){
-      [...section.children].forEach((el,i)=>el.animate([
-        {transform:'translateY(16px)',opacity:.68},{transform:'none',opacity:1}
-      ],{duration:460,delay:i*55,easing:'ease-out'}));
-    }
   }
   travel=requestAnimationFrame(frame);
 }
