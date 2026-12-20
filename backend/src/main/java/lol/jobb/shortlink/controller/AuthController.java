@@ -64,7 +64,6 @@ public class AuthController {
             }
             return response.build();
         } catch (Exception e) {
-            String message = e instanceof RuntimeException && e.getMessage() != null ? e.getMessage() : "GitHub 登录失败";
             return ResponseEntity.status(302).header("Location", "/#workspace")
                     .header("Set-Cookie", oauthStateCookie("", 0)).build();
         }
