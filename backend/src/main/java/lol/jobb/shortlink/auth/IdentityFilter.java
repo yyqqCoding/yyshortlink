@@ -32,7 +32,8 @@ public class IdentityFilter extends OncePerRequestFilter {
             if (path.equals("/mcp") || path.startsWith("/mcp/")) {
                 actor = keys.authenticate(req);
             } else if (path.startsWith("/api/") && !path.equals("/api/auth/csrf")
-                    && !path.equals("/api/auth/login")) {
+                    && !path.equals("/api/auth/login") && !path.equals("/api/auth/github")
+                    && !path.equals("/api/auth/github/callback") && !path.equals("/api/auth/github/status")) {
                 if (req.getCookies() != null) {
                     for (Cookie c : req.getCookies()) {
                         if (c.getName().equals("__Host-jobb_session")) {

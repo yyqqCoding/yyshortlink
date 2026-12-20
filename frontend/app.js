@@ -80,8 +80,10 @@ async function login(){
       <div class="entry">${glyph('lock')}<input id="secret" name="password" placeholder="请输入密码" type="password" autocomplete="current-password" required>
       <button id="reveal" type="button" aria-label="显示密码" aria-pressed="false">${glyph('eye')}</button></div>
       <button class="primary" type="submit">登录工作台</button>
+      <a id="github-login" class="oauth-login" href="/api/auth/github" hidden>使用 GitHub 登录</a>
       <p id="login-error" class="error" role="alert"></p>
     </form></section></main>`;
+  api('/api/auth/github/status').then(status=>{if(status.enabled)document.querySelector('#github-login').hidden=false;}).catch(()=>{});
   on('reveal','click',()=>{
     const input=document.querySelector('#secret');
     input.type=input.type==='password'?'text':'password';
@@ -106,7 +108,7 @@ function shell(){
     <header class="mast"><a href="#home" aria-label="官网">${logo}</a>
       <nav>${Object.entries(tabs).map(([id,label])=>`<button data-tab="${id}" aria-pressed="${state.tab===id}">${glyph(id)}${label}</button>`).join('')}</nav>
       <details class="account"><summary>${portrait}${state.user.avatarUrl?`<img src="${esc(state.user.avatarUrl)}" alt="" referrerpolicy="no-referrer">`:''}${esc(state.user.nickname||'管理员')}</summary>
-        <div><a href="#home">返回官网</a><button id="password">修改密码</button><button id="logout">退出登录</button></div>
+        <div><a href="#home">返回官网</a><a id="github-bind" href="/api/auth/github" hidden>绑定 GitHub</a><button id="password">修改密码</button><button id="logout">退出登录</button></div>
       </details>
     </header>
     <main class="workspace"><h1>${tabs[state.tab]}</h1><section id="content"><div class="loading">正在载入…</div></section></main>
@@ -119,6 +121,7 @@ function shell(){
   }
   const avatar=app.querySelector('summary img');
   if(avatar)avatar.onerror=()=>avatar.remove();
+  api('/api/auth/github/status').then(status=>{if(status.enabled)document.querySelector('#github-bind').hidden=false;}).catch(()=>{});
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(state.tab===b.dataset.tab)return;state.tab=b.dataset.tab;exportPage=1;state.selected.clear();render();});on('password','click',()=>open('修改管理员密码',field('当前密码','currentPassword','','password',true)+field('新密码，至少16个字符','newPassword','','password',true),async f=>{await send('/api/auth/password','POST',Object.fromEntries(f));state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();toast('密码已修改，请重新登录');}));on('logout','click',async()=>{await send('/api/auth/logout','POST',{});state.chosen=null;state.links=[];state.scopeId=null;state.scopeType="GROUP";state.user=null;state.csrf=null;await login();});}
 async function render(){if(location.hash!=='#workspace')return;shell();const host=document.querySelector('#content');try{await ({links:renderLinks,analytics:renderAnalytics,exports:renderExports,keys:renderKeys}[state.tab])();}catch(e){if(!host.isConnected)return;document.querySelector('#content').innerHTML=`<div class="panel error">${esc(e.message)} <button id="retry">重试</button></div>`;on('retry','click',render);}}
 function groupEditor(id){const g=state.groups.find(g=>String(g.id)===String(id));open('管理分组',field('分组名称','name',g.name,'text',true)+(!g.isDefault?'<button type="button" class="danger" id="delete-group">删除分组并迁移全部链接到默认分组</button>':''),async f=>{await send('/api/groups/'+id,'PATCH',{name:f.get('name')});await loadGroups();await render();});on('delete-group','click',async()=>{if(confirm('删除分组并迁移至默认分组？')){await send('/api/groups/'+id,'DELETE',{});modal.close();await loadGroups();await render();}});}

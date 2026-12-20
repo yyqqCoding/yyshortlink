@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lol.jobb.shortlink.common.Problem;
 import lol.jobb.shortlink.domain.AdminCredential;
 import lol.jobb.shortlink.domain.SysUser;
+import lol.jobb.shortlink.domain.SysUserIdentity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class AccountMapper {
     private final SysUserMapper users;
     private final AdminCredentialMapper credentials;
+    private final SysUserIdentityMapper identities;
 
     public Map<String, Object> userProfile(long userId) {
         SysUser user = users.selectById(userId);
@@ -76,6 +78,48 @@ public class AccountMapper {
         users.update(null, Wrappers.<SysUser>lambdaUpdate()
                 .eq(SysUser::getId, id)
                 .set(SysUser::getLastLoginAt, LocalDateTime.now(ZoneOffset.UTC)));
+    }
+
+    public Long findUserIdByIdentity(String provider, String providerUserId) {
+        var identity = identities.selectOne(Wrappers.<SysUserIdentity>lambdaQuery()
+                .eq(SysUserIdentity::getProvider, provider)
+                .eq(SysUserIdentity::getProviderUserId, providerUserId));
+        return identity == null ? null : identity.getUserId();
+    }
+
+    public void bindIdentity(long userId, String provider, String providerUserId) {
+        var byProvider = identities.selectOne(Wrappers.<SysUserIdentity>lambdaQuery()
+                .eq(SysUserIdentity::getProvider, provider)
+                .eq(SysUserIdentity::getProviderUserId, providerUserId));
+        if (byProvider != null && !Long.valueOf(userId).equals(byProvider.getUserId())) {
+            throw new Problem(409, "该 GitHub 账号已绑定其他用户");
+        }
+        var byUser = identities.selectOne(Wrappers.<SysUserIdentity>lambdaQuery()
+                .eq(SysUserIdentity::getUserId, userId));
+        if (byUser != null && (!provider.equals(byUser.getProvider())
+                || !providerUserId.equals(byUser.getProviderUserId()))) {
+            throw new Problem(409, "当前用户已绑定其他第三方账号");
+        }
+        if (byProvider == null) {
+            var identity = new SysUserIdentity();
+            identity.setUserId(userId);
+            identity.setProvider(provider);
+            identity.setProviderUserId(providerUserId);
+            identities.insert(identity);
+        }
+    }
+
+    public Long adminUserId() {
+        var admin = findAdmin();
+        return admin == null ? null : admin.getUserId();
+    }
+
+    public void syncProfile(long userId, String nickname, String avatarUrl, String email) {
+        users.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, userId)
+                .set(nickname != null && !nickname.isBlank(), SysUser::getNickname, nickname)
+                .set(avatarUrl != null && !avatarUrl.isBlank(), SysUser::getAvatarUrl, avatarUrl)
+                .set(email != null && !email.isBlank(), SysUser::getEmail, email));
     }
 
     public AdminCredential lockCredential(long userId) {

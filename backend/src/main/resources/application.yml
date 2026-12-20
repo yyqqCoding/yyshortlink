@@ -34,4 +34,10 @@ shortlink:
   visitor-cookie-days: 365
   export-dir: ${EXPORT_DIR:/var/lib/jobb-shortlink/exports}
   mq-endpoint: ${MQ_ENDPOINT:127.0.0.1:8081}
+  github:
+    # OAuth is opt-in. The provider is considered enabled only when all three values are present.
+    enabled: ${GITHUB_OAUTH_ENABLED:false}
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${GITHUB_REDIRECT_URI:https://jobb.lol/api/auth/github/callback}
 management.endpoints.web.exposure.include: health,info
