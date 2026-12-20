@@ -55,24 +55,27 @@ public class GithubOAuthService {
         return enabled;
     }
 
-    public String authorizationUrl(boolean binding) {
+    public AuthorizationRequest authorizationUrl(boolean binding) {
         if (!enabled) {
             throw new Problem(503, "GitHub 登录尚未配置");
         }
         String state = randomToken();
         redis.opsForValue().set(STATE_PREFIX + state, binding ? "bind" : "login", Duration.ofMinutes(5));
-        return "https://github.com/login/oauth/authorize?client_id=" + encode(clientId)
+        String url = "https://github.com/login/oauth/authorize?client_id=" + encode(clientId)
                 + "&redirect_uri=" + encode(redirectUri)
                 + "&scope=" + encode("read:user user:email")
                 + "&state=" + encode(state);
+        return new AuthorizationRequest(url, state);
     }
 
     @Transactional
-    public LoginResult callback(String code, String state, Long bindingUserId) {
+    public LoginResult callback(String code, String state, String expectedState, Long bindingUserId) {
         if (!enabled) {
             throw new Problem(503, "GitHub 登录尚未配置");
         }
-        if (code == null || code.isBlank() || state == null || state.isBlank()) {
+        if (code == null || code.isBlank() || state == null || state.isBlank()
+                || expectedState == null || !java.security.MessageDigest.isEqual(
+                        state.getBytes(StandardCharsets.UTF_8), expectedState.getBytes(StandardCharsets.UTF_8))) {
             throw new Problem(400, "GitHub 回调参数不完整");
         }
         String mode = redis.opsForValue().getAndDelete(STATE_PREFIX + state);
@@ -179,5 +182,6 @@ public class GithubOAuthService {
         return java.net.URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    public record AuthorizationRequest(String url, String state) {}
     public record LoginResult(long userId, boolean bound) {}
 }
