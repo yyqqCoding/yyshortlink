@@ -52,8 +52,10 @@ public class AuthController {
     }
 
     @GetMapping("/github/callback")
-    public ResponseEntity<Void> githubCallback(@RequestParam(required = false) String code,
-            @RequestParam(required = false) String state, HttpServletRequest request) {
+    public ResponseEntity<Void> githubCallback(
+            @RequestParam(name = "code", required = false) String code,
+            @RequestParam(name = "state", required = false) String state,
+            HttpServletRequest request) {
         try {
             Actor actor = currentActor(request);
             var result = github.callback(code, state, oauthState(request), actor == null ? null : actor.userId());
