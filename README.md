@@ -25,7 +25,7 @@ node frontend/build.mjs
 Caddy 托管前端并转发后端。MySQL 和 Redis 使用 Docker Compose，RocketMQ 使用独立 systemd 服务。
 后端只监听回环地址。所有凭据保存在服务器权限为 600 的 `.env` 文件中，禁止提交。
 
-使用单管理员账号密码登录，不开放注册。首次启动通过 `ADMIN_INITIAL_USERNAME` 和 `ADMIN_INITIAL_PASSWORD` 创建账号，初始化后数据库内的密码散列为准。已有账号不会因修改初始化环境变量而重置密码。Web 侧栏可修改密码，修改后已有 Web 会话失效。密码使用 BCrypt，登录带 CSRF 和短期失败限流。
+使用单管理员账号密码登录，不开放注册。首次启动通过 `ADMIN_INITIAL_USERNAME` 和 `ADMIN_INITIAL_PASSWORD` 创建账号，初始化后数据库内的密码散列为准。已有账号不会因修改初始化环境变量而重置密码。Web 侧栏可修改密码，修改后已有 Web 会话失效。密码使用 BCrypt，登录带 CSRF 和短期失败限流。可选配置 GitHub OAuth：管理员登录后在账户菜单绑定 GitHub，之后可使用 GitHub 登录；未配置 `GITHUB_OAUTH_ENABLED`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` 时不会显示入口。
 不再采集或统计业务访问 IP，不包含 GeoIP、UIP、IP 排行、地域和运营商维度。网络地址仅用于短期安全限流，不写入访问事件。
 
 ## 维护
