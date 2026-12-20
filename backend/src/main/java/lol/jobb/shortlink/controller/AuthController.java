@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.Map;
 
@@ -46,8 +45,10 @@ public class AuthController {
     }
 
     @GetMapping("/github")
-    public RedirectView github(HttpServletRequest request) {
-        return new RedirectView(github.authorizationUrl(currentActor(request) != null));
+    public ResponseEntity<Void> github(HttpServletRequest request) {
+        var auth = github.authorizationUrl(currentActor(request) != null);
+        return ResponseEntity.status(302).header("Location", auth.url())
+                .header("Set-Cookie", oauthStateCookie(auth.state(), 300)).build();
     }
 
     @GetMapping("/github/callback")
@@ -55,15 +56,17 @@ public class AuthController {
             @RequestParam(required = false) String state, HttpServletRequest request) {
         try {
             Actor actor = currentActor(request);
-            var result = github.callback(code, state, actor == null ? null : actor.userId());
-            var response = ResponseEntity.status(302).header("Location", "/#workspace");
+            var result = github.callback(code, state, oauthState(request), actor == null ? null : actor.userId());
+            var response = ResponseEntity.status(302).header("Location", "/#workspace")
+                    .header("Set-Cookie", oauthStateCookie("", 0));
             if (actor == null) {
                 response.header("Set-Cookie", cookie(tokens.issue(result.userId()), 604800));
             }
             return response.build();
         } catch (Exception e) {
             String message = e instanceof RuntimeException && e.getMessage() != null ? e.getMessage() : "GitHub 登录失败";
-            return ResponseEntity.status(302).header("Location", "/#workspace").build();
+            return ResponseEntity.status(302).header("Location", "/#workspace")
+                    .header("Set-Cookie", oauthStateCookie("", 0)).build();
         }
     }
 
@@ -88,6 +91,19 @@ public class AuthController {
     private String cookie(String value, long seconds) {
         return ResponseCookie.from("__Host-jobb_session", value).httpOnly(true).secure(true).sameSite("Lax")
                 .path("/").maxAge(seconds).build().toString();
+    }
+
+    private String oauthStateCookie(String value, long seconds) {
+        return ResponseCookie.from("__Host-jobb_github_state", value).httpOnly(true).secure(true)
+                .sameSite("Lax").path("/").maxAge(seconds).build().toString();
+    }
+
+    private String oauthState(HttpServletRequest request) {
+        if (request.getCookies() == null) return null;
+        for (var cookie : request.getCookies()) {
+            if ("__Host-jobb_github_state".equals(cookie.getName())) return cookie.getValue();
+        }
+        return null;
     }
 
     private Actor currentActor(HttpServletRequest request) {
