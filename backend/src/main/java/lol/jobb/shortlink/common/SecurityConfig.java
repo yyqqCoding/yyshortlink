@@ -25,7 +25,8 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .ignoringRequestMatchers("/mcp", "/mcp/**"))
                 .authorizeHttpRequests(
-                        a -> a.requestMatchers("/api/auth/csrf", "/api/auth/login", "/error", "/actuator/health")
+                        a -> a.requestMatchers("/api/auth/csrf", "/api/auth/login", "/api/auth/github",
+                                "/api/auth/github/**", "/error", "/actuator/health")
                                 .permitAll().requestMatchers("/api/**", "/mcp", "/mcp/**").authenticated()
                                 .anyRequest().permitAll())
                 .exceptionHandling(e -> e.authenticationEntryPoint((r, s, x) -> s.sendError(401))
