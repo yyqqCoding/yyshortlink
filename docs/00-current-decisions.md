@@ -1,11 +1,11 @@
 # 当前已确认方案
 
-本文优先于早期模块规划。早期文档记录了探索过程，和本文冲突的 OAuth、Java 21、GeoIP、业务 IP 分析、Nginx 或 Docker 全容器部署方案均已过时。
+本文优先于早期模块规划。早期文档记录了探索过程，和本文冲突的 Google OAuth、Java 21、GeoIP、业务 IP 分析、Nginx 或 Docker 全容器部署方案均已过时。GitHub OAuth 已作为可选登录入口接入，默认关闭。
 
 ## 产品与技术
 
 - 使用 JDK 17、Spring Boot、MyBatis-Plus、MySQL、Redis、RocketMQ。前端为原生 JavaScript 静态资源，不需要安装前端依赖。
-- 采用单管理员账号密码登录。密码使用 BCrypt，登录使用安全 Cookie 和 CSRF 防护，支持修改密码与单会话退出。不开注册，不依赖 GitHub 或 Google OAuth。
+- 采用单管理员账号密码登录。密码使用 BCrypt，登录使用安全 Cookie 和 CSRF 防护，支持修改密码与单会话退出。GitHub OAuth 仅作为可选登录入口：管理员先登录并绑定 GitHub 身份，之后可使用 GitHub 登录；未配置凭据时入口隐藏。不开注册，暂不接入 Google OAuth。
 - 不采集或持久化短链访问 IP，不提供 GeoIP、地域、运营商、UIP 或 IP 排行。网络地址仅用于短期登录/API 安全限流，不写入访问事件。
 - 保留链接、分组、跳转、匿名访客统计、访问明细、Excel 导出、API Key 与 MCP 能力。
 - 业务时区为 Asia/Shanghai。访客统计依赖匿名浏览器 Cookie，UV 不代表自然人。
