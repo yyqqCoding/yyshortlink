@@ -39,7 +39,11 @@ public class EventParser {
         for (String k : List.of("BROWSER", "OS", "DEVICE", "SOURCE")) {
             d.put(k, "UNKNOWN");
         }
-        String ua = Objects.toString(e.userAgent(), "").toLowerCase();
+        String rawAgent = Objects.toString(e.userAgent(), "");
+        if (rawAgent.length() > 1024) {
+            throw new IllegalArgumentException("Invalid user agent length");
+        }
+        String ua = rawAgent.toLowerCase(java.util.Locale.ROOT);
         d.put("BROWSER",
                 ua.contains("edg/")
                         ? "Edge"
@@ -62,8 +66,9 @@ public class EventParser {
                 : ua.contains("mobile") || ua.contains("iphone") || ua.contains("android") ? "Mobile" : "Desktop");
         try {
             var ref = URI.create(Objects.toString(e.referer(), ""));
-            if (Set.of("http", "https").contains(ref.getScheme()) && ref.getHost() != null) {
-                d.put("SOURCE", ref.getHost().toLowerCase());
+            String host = ref.getHost();
+            if (host != null && host.length() <= 253 && Set.of("http", "https").contains(ref.getScheme())) {
+                d.put("SOURCE", host.toLowerCase(java.util.Locale.ROOT));
             }
         } catch (Exception ignored) {
         }

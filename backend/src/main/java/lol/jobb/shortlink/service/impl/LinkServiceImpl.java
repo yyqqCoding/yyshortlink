@@ -17,8 +17,6 @@ import lol.jobb.shortlink.service.ILinkService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -31,10 +29,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** 短链管理业务实现。 */
 @Service
 public class LinkServiceImpl implements ILinkService {
+    private static final Pattern SHORT_CODE = Pattern.compile("[A-Za-z0-9]{8}");
     private final ShortLinkMapper mapper;
     private final AccountMapper accounts;
     private final IGroupService groups;
@@ -93,7 +93,7 @@ public class LinkServiceImpl implements ILinkService {
             codes.add(link.getShortCode());
             result.add(view(link));
         }
-        indexAfterCommit(codes);
+        cache.indexAfterCommit(codes);
         return result;
     }
 
@@ -131,25 +131,6 @@ public class LinkServiceImpl implements ILinkService {
         throw new Problem(503, "短码分配繁忙，请重试");
     }
 
-    /** 事务回滚时不向布隆过滤器写入未生效的短码。 */
-    private void indexAfterCommit(List<String> codes) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    for (String code : codes) {
-                        try {
-                            cache.add(code);
-                        } catch (Exception failure) {
-                            org.slf4j.LoggerFactory.getLogger(LinkServiceImpl.class)
-                                    .error("Bloom index update failed after link commit", failure);
-                        }
-                    }
-                }
-            });
-        }
-    }
-
     @Override
     public Map<String, Object> list(Long group, String search, String status, int page, int size) {
         Problem.require(page >= 1 && size >= 1 && size <= 100, "分页参数无效");
@@ -178,8 +159,13 @@ public class LinkServiceImpl implements ILinkService {
         }
         if (search != null && !search.isBlank()) {
             Problem.require(search.length() <= 100, "搜索内容过长");
-            query.and(w -> w.like(ShortLink::getName, search).or().like(ShortLink::getTargetUrl, search).or()
-                    .eq(ShortLink::getShortCode, search));
+            query.and(w -> {
+                w.like(ShortLink::getName, search).or().like(ShortLink::getTargetUrl, search);
+                // short_code 使用 ascii_bin，不能与任意 Unicode 关键词比较。
+                if (SHORT_CODE.matcher(search).matches()) {
+                    w.or().eq(ShortLink::getShortCode, search);
+                }
+            });
         }
         long total = mapper.selectCount(query);
         query.orderByDesc(ShortLink::getId).last("limit " + size + " offset " + ((long) (page - 1) * size));
@@ -195,6 +181,8 @@ public class LinkServiceImpl implements ILinkService {
         accounts.lock(actor.userId());
         ShortLink link = owned(id);
         editable(link);
+        String previousUrl = link.getTargetUrl();
+        LocalDateTime previousExpiry = link.getExpireAt();
         String url = request.containsKey("targetUrl")
                 ? Objects.toString(request.get("targetUrl"), null)
                 : link.getTargetUrl();
@@ -216,7 +204,9 @@ public class LinkServiceImpl implements ILinkService {
         }
         link.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         mapper.updateById(link);
-        cache.invalidateAfterCommit(link.getShortCode());
+        if (!Objects.equals(previousUrl, link.getTargetUrl()) || !Objects.equals(previousExpiry, link.getExpireAt())) {
+            cache.invalidateAfterCommit(List.of(link.getShortCode()));
+        }
         return view(link);
     }
 
@@ -257,7 +247,9 @@ public class LinkServiceImpl implements ILinkService {
             default -> throw new Problem(400, "不支持的批量操作");
         }
         mapper.update(null, update);
-        links.forEach(link -> cache.invalidateAfterCommit(link.getShortCode()));
+        if (!operation.equals("move")) {
+            cache.invalidateAfterCommit(links.stream().map(ShortLink::getShortCode).toList());
+        }
         return Map.of("updatedCount", links.size());
     }
 

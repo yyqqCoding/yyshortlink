@@ -28,14 +28,9 @@ public class AnalyticsIngestServiceImpl implements IAnalyticsIngestService {
         for (var e : input) {
             events.put(e.event().eventId(), e);
         }
-        for (var p : events.values()) {
-            var e = p.event();
-            if (e.accessTime().isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(90)))) {
-                continue;
-            }
-            mapper.insertEvent(p, batch);
+        if (!events.isEmpty() && mapper.insertEvents(events.values(), batch) > 0) {
+            mapper.aggregate(batch);
         }
-        mapper.aggregate(batch);
     }
 
     @org.springframework.scheduling.annotation.Scheduled(cron = "0 30 3 * * *", zone = "Asia/Shanghai")

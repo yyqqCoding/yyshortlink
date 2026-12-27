@@ -36,7 +36,7 @@ serverWorkerThreads=2
 serverCallbackExecutorThreads=2
 EOF
 cat > /opt/rocketmq/config/proxy.json <<'EOF'
-{"grpcServerPort":8081,"remotingListenPort":8082,"grpcBossLoopNum":1,"grpcWorkerLoopNum":2,"grpcServerExecutorThreadPoolNums":4,"grpcClientEventLoopThreads":2,"grpcClientExecutorThreadPoolNums":2,"remotingClientWorkerThreads":2,"remotingClientCallbackExecutorThreads":2,"namesrvAddr":"127.0.0.1:9876"}
+{"grpcServerPort":8081,"remotingListenPort":8082,"grpcBossLoopNum":1,"grpcWorkerLoopNum":2,"grpcThreadPoolNums":4,"namesrvAddr":"127.0.0.1:9876"}
 EOF
 # Replace release JVM defaults for this small server, keeping executable upstream launchers.
 sed -i -E 's/-Xms[0-9]+[gGmM]/-Xms64m/g; s/-Xmx[0-9]+[gGmM]/-Xmx128m/g; s/-Xmn[0-9]+[gGmM]//g' bin/runserver.sh

@@ -3,11 +3,9 @@ package lol.jobb.shortlink.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lol.jobb.shortlink.common.KeyDigest;
-import lol.jobb.shortlink.common.Problem;
 import lol.jobb.shortlink.mq.AccessEvent;
 import lol.jobb.shortlink.mq.AccessPublisher;
 import lol.jobb.shortlink.redirect.RedirectCache;
-import lol.jobb.shortlink.service.IKeyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseCookie;
@@ -30,23 +28,25 @@ import java.util.UUID;
 public class RedirectController {
     private final RedirectCache cache;
     private final AccessPublisher publisher;
-    private final IKeyService limits;
+    private static final String UNAVAILABLE_PAGE = unavailablePage();
+
+    private static String unavailablePage() {
+        try {
+            return new ClassPathResource("link-unavailable.html").getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 
     @RequestMapping(value = "/{code:[A-Za-z0-9]{8}}", method = {RequestMethod.GET, RequestMethod.HEAD})
     public ResponseEntity<String> redirect(@PathVariable("code") String code, HttpServletRequest req,
-            HttpServletResponse res) throws IOException {
-        try {
-            limits.limit("redirect:" + HexFormat.of().formatHex(KeyDigest.hash(req.getRemoteAddr())), 300, 1);
-        } catch (Problem e) {
-            throw e;
-        } catch (Exception ignored) {
-        }
-        var link = cache.find(code);
+            HttpServletResponse res) {
+        String sourceHash = HexFormat.of().formatHex(KeyDigest.hash(req.getRemoteAddr()));
+        var link = cache.find(code, sourceHash);
         if (link == null || !link.getEffectiveStatus().equals("ACTIVE")) {
-            String page = new ClassPathResource("link-unavailable.html").getContentAsString(StandardCharsets.UTF_8);
             return ResponseEntity.status(404).cacheControl(CacheControl.noStore())
                     .header("Content-Type", "text/html;charset=UTF-8")
-                    .body(page);
+                    .body(UNAVAILABLE_PAGE);
         }
         if (req.getMethod().equals("GET")) {
             String visitor = null;
